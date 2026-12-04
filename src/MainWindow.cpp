@@ -19,6 +19,8 @@
 #include "Shell.h"
 #include "Report.h"
 #include "SiteListDialog.h"
+#include "Streamer.h"
+#include "StreamerMode.h"
 
 using namespace ass;
 using namespace declarative;
@@ -29,6 +31,7 @@ namespace {
 
 constexpr auto MONITOR_PERIOD = std::chrono::seconds(60);
 constexpr auto SPEED_PAUSE = std::chrono::seconds(300);
+constexpr auto STREAMER_PERIOD = std::chrono::seconds(5);
 
 struct TunnelProbe {
     MonitorResult result;
@@ -76,6 +79,7 @@ MainWindow::MainWindow()
     }
 
     setContents(Vertical {
+        streamerBanner(),
         Horizontal {
             emoji("bolt", 20_dp),
             text("NETANAL", { ".w800" }, 21_dp),
@@ -83,7 +87,7 @@ MainWindow::MainWindow()
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
         ActivityBar { AUI_REACT(*mChecking) },
         header(),
-        Label { AUI_REACT(*mStatusText) } AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) } },
+        Label { AUI_REACT(streamer::hide(*mStatusText)) } AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) } },
         TabView {
             .tabs = {
                 {
@@ -107,9 +111,15 @@ MainWindow::MainWindow()
     connect(mDark.changed, me::applyTheme);
     connect(mDark.changed, [this](bool dark) { mModeIcon = dark ? "moon" : "sun"; });
     connect(mMonitorEnabled.changed, me::setMonitorEnabled);
+    connect(streamer::mode().changed, [this](bool on) {
+        if (!on) {
+            mStreamerBannerClosed = false;
+        }
+    });
 
     mTasks << refreshAll();
     mTasks << countdownLoop();
+    mTasks << streamerLoop();
     setMonitorEnabled(true);
 }
 
@@ -274,6 +284,16 @@ AFuture<> MainWindow::countdownLoop() {
             mSecondsLeft = std::nullopt;
         }
         co_await AThread::asyncSleep(std::chrono::seconds(1));
+    }
+}
+
+AFuture<> MainWindow::streamerLoop() {
+    for (;;) {
+        const bool running = co_await (AUI_THREADPOOL { return streamerRunning(); });
+        if (running != *streamer::mode()) {
+            streamer::mode() = running;
+        }
+        co_await AThread::asyncSleep(STREAMER_PERIOD);
     }
 }
 

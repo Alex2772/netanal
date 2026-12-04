@@ -13,6 +13,7 @@
 #include "main_window/Common.h"
 #include "Report.h"
 #include "Shell.h"
+#include "StreamerMode.h"
 
 using namespace ass;
 using namespace declarative;
@@ -170,6 +171,19 @@ AString monitorFooter(const AOptional<MonitorResult>& result, bool enabled) {
 }
 
 }   // namespace
+
+_<AView> MainWindow::streamerBanner() {
+    return Horizontal {
+        Centered { emoji("antenna", 16_dp) },
+        wrapped("Streamer mode is on: OBS is running, IP addresses are hidden."_i18n, { ".w600" }),
+        iconButton(emoji("cross", 12_dp), [this] { mStreamerBannerClosed = true; }),
+    } AUI_LET {
+        it->addAssName(".finding");
+        it->setCustomStyle({ BorderLeft { 3_dp, theme::textColor(Severity::WARN) }, LayoutSpacing { 8_dp } });
+        connect(AUI_REACT(*streamer::mode() && !*mStreamerBannerClosed ? Visibility::VISIBLE : Visibility::GONE),
+                AUI_SLOT(it)::setVisibility);
+    };
+}
 
 _<AView> MainWindow::header() {
     const bool admin = isAdmin();

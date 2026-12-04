@@ -4,6 +4,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 
 #include "Match.h"
+#include "StreamerMode.h"
 #include "Theme.h"
 #include "widgets/Basics.h"
 #include "widgets/Palette.h"
@@ -82,8 +83,8 @@ private:
 
     /// In a stretched table long values are elided instead of widening it.
     _<ALabel> cellLabel(AString value, const AString& klass) const {
-        _<ALabel> label =
-            mStretch ? _<ALabel>(ui::view<ElidedLabel> { std::move(value) }()) : Label { std::move(value) }();
+        _<ALabel> label = mStretch ? _<ALabel>(ui::view<ElidedLabel> {}()) : Label {}();
+        connect(AUI_REACT(streamer::hide(value)), AUI_SLOT(label)::setText);
         label->addAssName(klass);
         label->setAssName(".elide", mStretch);
         return label;

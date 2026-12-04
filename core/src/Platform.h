@@ -20,6 +20,9 @@ std::tm localTime(std::time_t time);
 /// One ICMP echo with the given reply timeout.
 AVector<AString> pingCommand(AStringView host, std::chrono::milliseconds timeout);
 
+/// Executable names of the running processes ("obs", "obs64.exe").
+AVector<AString> processNames();
+
 /// Locale of the user as "ru-RU" / "zh-CN"; "en-US" if there is none.
 AString userLanguage();
 

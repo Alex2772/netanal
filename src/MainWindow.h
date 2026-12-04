@@ -75,6 +75,10 @@ private:
     /// The theme button: "halfmoon" until the theme is switched for the first time.
     AProperty<AString> mModeIcon = "halfmoon";
 
+    // streamer mode
+    /// The banner was closed; shown again when streamer mode turns on the next time.
+    AProperty<bool> mStreamerBannerClosed = false;
+
     // monitor
     AProperty<bool> mMonitorEnabled = true;
     AProperty<AOptional<net::MonitorResult>> mMonitor;
@@ -87,6 +91,7 @@ private:
     std::unique_ptr<Tray> mTray;
     AAsyncHolder mTasks;
 
+    _<AView> streamerBanner();
     _<AView> header();
     _<AView> dashboard();
     _<AView> summaryTab();
@@ -134,6 +139,7 @@ private:
     void setMonitorEnabled(bool enabled);
     AFuture<> monitorLoop();
     AFuture<> countdownLoop();
+    AFuture<> streamerLoop();
     void applyMonitor(net::MonitorResult result);
 
     AFuture<> editSiteLists();

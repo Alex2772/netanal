@@ -361,6 +361,7 @@ monitoring is on=监控已开启
 the tunnel is fine=隧道正常
 there are doubts=存在疑问
 the tunnel is unstable=隧道不稳定
+Streamer mode is on: OBS is running, IP addresses are hidden.=主播模式已开启：检测到 OBS 正在运行，IP 地址已隐藏。
 VPN / tunnel=VPN / 隧道
 Tunnel=隧道
 Routing=路由

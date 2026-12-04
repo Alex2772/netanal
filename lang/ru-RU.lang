@@ -336,6 +336,7 @@ monitoring is on=мониторинг активен
 the tunnel is fine=туннель в норме
 there are doubts=есть сомнения
 the tunnel is unstable=туннель нестабилен
+Streamer mode is on: OBS is running, IP addresses are hidden.=Режим стримера включён: найден OBS, IP-адреса скрыты.
 VPN / tunnel=VPN/туннель
 Tunnel=Туннель
 Routing=Маршрутизация

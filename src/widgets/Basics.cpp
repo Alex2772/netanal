@@ -7,6 +7,7 @@
 #include <AUI/View/AText.h>
 
 #include "Match.h"
+#include "StreamerMode.h"
 #include "Theme.h"
 #include "widgets/Palette.h"
 
@@ -17,10 +18,27 @@ using net::match;
 using net::Severity;
 using net::Verdict;
 
+namespace {
+
+/// `in` as it may be shown: IP addresses are masked in streamer mode. `owner` keeps the binding alive.
+In<AString> shown(In<AString> in, const _<AView>& owner) {
+    auto value = share(std::move(in), owner);
+    return AUI_REACT(streamer::hide(**value));
+}
+
+Verdict hidden(const Verdict& v) { return { .value = streamer::hide(v.value), .severity = v.severity }; }
+
+In<Verdict> shown(In<Verdict> in, const _<AView>& owner) {
+    auto value = share(std::move(in), owner);
+    return AUI_REACT(hidden(**value));
+}
+
+}   // namespace
+
 // ---- small building blocks -------------------------------------------------------------------------------------
 
 _<ALabel> text(AString value, std::initializer_list<AString> classes, AOptional<AMetric> size) {
-    return Label { std::move(value) }() AUI_LET {
+    return Label { AUI_REACT(streamer::hide(value)) }() AUI_LET {
         for (const auto& c : classes) {
             it->addAssName(c);
         }
@@ -31,7 +49,10 @@ _<ALabel> text(AString value, std::initializer_list<AString> classes, AOptional<
 }
 
 _<AView> wrapped(AString value, std::initializer_list<AString> classes, AOptional<AMetric> size) {
-    auto t = AText::fromString(std::move(value));
+    auto t = _new<AText>();
+    AObject::connect(AUI_REACT(streamer::hide(value)), ASlotDef { t.get(), [&target = *t](const AString& s) {
+        target.setString(s, {});
+    } });
     for (const auto& c : classes) {
         t->addAssName(c);
     }
@@ -55,7 +76,8 @@ _<AView> VerdictText::operator()() {
             it->addAssName(c);
         }
         it->setCustomStyle({ ATextOverflow::ELLIPSIS });
-        bindSetter(value, it, [](ALabel& label, const Verdict& verdict) {
+        auto verdict = shown(std::move(value), it);
+        bindSetter(verdict, it, [](ALabel& label, const Verdict& verdict) {
             label.setText(verdict.value);
             for (auto s : { Severity::OK, Severity::WARN, Severity::BAD }) {
                 label.setAssName(theme::severityClass(s), s == verdict.severity);
@@ -78,7 +100,8 @@ _<AView> Caption::operator()() {
             it->addAssName(c);
         }
         it->setCustomStyle({ FontSize { size } });
-        bindSetter(text, it, [](ALabel& label, const AString& value) {
+        auto shownText = shown(std::move(text), it);
+        bindSetter(shownText, it, [](ALabel& label, const AString& value) {
             label.setText(value);
             label.setVisibility(value.empty() ? Visibility::GONE : Visibility::VISIBLE);
         });
