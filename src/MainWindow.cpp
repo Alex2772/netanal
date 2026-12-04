@@ -87,7 +87,7 @@ MainWindow::MainWindow()
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
         ActivityBar { AUI_REACT(*mChecking) },
         header(),
-        Label { AUI_REACT(streamer::hide(*mStatusText)) } AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) } },
+        Label { AUI_REACT(streamer::hide(*mStatusText)) } AUI_OVERRIDE_STYLE { TextColor { 0x757575_rgb } },
         TabView {
             .tabs = {
                 {

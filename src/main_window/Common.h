@@ -12,8 +12,6 @@
 /// Tables and helpers shared by the MainWindow sources.
 namespace main_window {
 
-using widgets::rgb;
-
 struct StatusSpec {
     Sid id;
     /// Label in the summary list; English, shown in the current language.

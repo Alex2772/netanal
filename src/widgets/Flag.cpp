@@ -24,37 +24,37 @@ namespace {
 
 struct Stripes {
     AStringView code;
-    AVector<uint32_t> colors;
+    AVector<AColor> colors;
 };
 
 const AVector<Stripes> H_FLAGS = {
-    { .code = "RU", .colors = { 0xffffff, 0x0039a6, 0xd52b1e } },
-    { .code = "PL", .colors = { 0xffffff, 0xdc143c } },
-    { .code = "DE", .colors = { 0x000000, 0xdd0000, 0xffce00 } },
-    { .code = "NL", .colors = { 0xae1c28, 0xffffff, 0x21468b } },
-    { .code = "AT", .colors = { 0xed2939, 0xffffff, 0xed2939 } },
-    { .code = "HU", .colors = { 0xcd2a3e, 0xffffff, 0x436f4d } },
-    { .code = "BG", .colors = { 0xffffff, 0x00966e, 0xd62612 } },
-    { .code = "LT", .colors = { 0xfdb913, 0x006a44, 0xc1272d } },
-    { .code = "EE", .colors = { 0x0072ce, 0x000000, 0xffffff } },
-    { .code = "LU", .colors = { 0xed2939, 0xffffff, 0x00a1de } },
-    { .code = "CO", .colors = { 0xfcd116, 0x003893, 0xce1126 } },
-    { .code = "AR", .colors = { 0x74acdf, 0xffffff, 0x74acdf } },
+    { .code = "RU", .colors = { 0xffffff_rgb, 0x0039a6_rgb, 0xd52b1e_rgb } },
+    { .code = "PL", .colors = { 0xffffff_rgb, 0xdc143c_rgb } },
+    { .code = "DE", .colors = { 0x000000_rgb, 0xdd0000_rgb, 0xffce00_rgb } },
+    { .code = "NL", .colors = { 0xae1c28_rgb, 0xffffff_rgb, 0x21468b_rgb } },
+    { .code = "AT", .colors = { 0xed2939_rgb, 0xffffff_rgb, 0xed2939_rgb } },
+    { .code = "HU", .colors = { 0xcd2a3e_rgb, 0xffffff_rgb, 0x436f4d_rgb } },
+    { .code = "BG", .colors = { 0xffffff_rgb, 0x00966e_rgb, 0xd62612_rgb } },
+    { .code = "LT", .colors = { 0xfdb913_rgb, 0x006a44_rgb, 0xc1272d_rgb } },
+    { .code = "EE", .colors = { 0x0072ce_rgb, 0x000000_rgb, 0xffffff_rgb } },
+    { .code = "LU", .colors = { 0xed2939_rgb, 0xffffff_rgb, 0x00a1de_rgb } },
+    { .code = "CO", .colors = { 0xfcd116_rgb, 0x003893_rgb, 0xce1126_rgb } },
+    { .code = "AR", .colors = { 0x74acdf_rgb, 0xffffff_rgb, 0x74acdf_rgb } },
 };
 
 const AVector<Stripes> V_FLAGS = {
-    { .code = "FR", .colors = { 0x0055a4, 0xffffff, 0xef4135 } },
-    { .code = "IT", .colors = { 0x009246, 0xffffff, 0xce2b37 } },
-    { .code = "IE", .colors = { 0x169b62, 0xffffff, 0xff883e } },
-    { .code = "BE", .colors = { 0x000000, 0xfdda24, 0xef3340 } },
-    { .code = "RO", .colors = { 0x002b7f, 0xfcd116, 0xce1126 } },
+    { .code = "FR", .colors = { 0x0055a4_rgb, 0xffffff_rgb, 0xef4135_rgb } },
+    { .code = "IT", .colors = { 0x009246_rgb, 0xffffff_rgb, 0xce2b37_rgb } },
+    { .code = "IE", .colors = { 0x169b62_rgb, 0xffffff_rgb, 0xff883e_rgb } },
+    { .code = "BE", .colors = { 0x000000_rgb, 0xfdda24_rgb, 0xef3340_rgb } },
+    { .code = "RO", .colors = { 0x002b7f_rgb, 0xfcd116_rgb, 0xce1126_rgb } },
 };
 
 /// Background and cross colours; GB is drawn the same way.
 const AVector<Stripes> CROSS_FLAGS = {
-    { .code = "FI", .colors = { 0xffffff, 0x003580 } }, { .code = "SE", .colors = { 0x006aa7, 0xfecc00 } },
-    { .code = "NO", .colors = { 0xba0c2f, 0xffffff } }, { .code = "DK", .colors = { 0xc60c30, 0xffffff } },
-    { .code = "IS", .colors = { 0x02529c, 0xffffff } }, { .code = "GB", .colors = { 0x012169, 0xffffff } },
+    { .code = "FI", .colors = { 0xffffff_rgb, 0x003580_rgb } }, { .code = "SE", .colors = { 0x006aa7_rgb, 0xfecc00_rgb } },
+    { .code = "NO", .colors = { 0xba0c2f_rgb, 0xffffff_rgb } }, { .code = "DK", .colors = { 0xc60c30_rgb, 0xffffff_rgb } },
+    { .code = "IS", .colors = { 0x02529c_rgb, 0xffffff_rgb } }, { .code = "GB", .colors = { 0x012169_rgb, 0xffffff_rgb } },
 };
 
 AOptional<Stripes> findFlag(const AVector<Stripes>& flags, AStringView code) {
@@ -92,9 +92,9 @@ class FlagView : public AViewContainer {
 public:
     FlagView() {
         setLayout(std::make_unique<AStackedLayout>());
-        mBadge = text("", { ".w700" }) AUI_OVERRIDE_STYLE { FontSize { 8_dp }, TextColor { rgb(0xe0e0e0) } };
+        mBadge = text("", { ".w700" }) AUI_OVERRIDE_STYLE { FontSize { 8_dp }, TextColor { 0xe0e0e0_rgb } };
         addView(mBadge);
-        setCustomStyle({ FixedSize { 20_dp, 14_dp }, BackgroundSolid { rgb(0x37474f) }, AOverflow::HIDDEN });
+        setCustomStyle({ FixedSize { 20_dp, 14_dp }, BackgroundSolid { 0x37474f_rgb }, AOverflow::HIDDEN });
         setVisibility(Visibility::GONE);
     }
 
@@ -115,8 +115,8 @@ public:
         AViewContainer::render(ctx);
         const auto w = float(getWidth());
         const auto h = float(getHeight());
-        auto fill = [&](uint32_t color, glm::vec2 pos, glm::vec2 size) {
-            ctx.render.rectangle(ASolidBrush { rgb(color) }, pos, size);
+        auto fill = [&](AColor color, glm::vec2 pos, glm::vec2 size) {
+            ctx.render.rectangle(ASolidBrush { color }, pos, size);
         };
         if (auto f = findFlag(H_FLAGS, mCode)) {
             const auto n = float(f->colors.size());
@@ -142,9 +142,9 @@ public:
             return;
         }
         for (int i = 0; i < 7; ++i) {
-            fill(i % 2 == 0 ? 0xb22234 : 0xffffff, { 0, std::floor(i * h / 7) }, { w, std::floor(h / 7) + 1 });
+            fill(i % 2 == 0 ? 0xb22234_rgb : 0xffffff_rgb, { 0, std::floor(i * h / 7) }, { w, std::floor(h / 7) + 1 });
         }
-        fill(0x3c3b6e, { 0, 0 }, { std::floor(w * 0.45f), std::floor(h * 0.55f) });
+        fill(0x3c3b6e_rgb, { 0, 0 }, { std::floor(w * 0.45f), std::floor(h * 0.55f) });
     }
 
 private:

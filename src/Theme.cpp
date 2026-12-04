@@ -23,28 +23,26 @@ struct Palette {
     AColor scroll, checkBorder, checkBg, inputBg, tabHover, onAccent;
 };
 
-AColor rgb(uint32_t v) { return AColor((v << 8) | 0xffu); }
-
 Palette palette(bool dark) {
     if (dark) {
         return {
-            .bg = rgb(0x121417), .card = rgb(0x1c1f24), .card2 = rgb(0x23282f), .border = rgb(0x2a2e35),
-            .text = rgb(0xe0e0e0), .muted = rgb(0x8a9099), .btn = rgb(0x262a30), .btnHover = rgb(0x31363d),
-            .btnPress = rgb(0x1f2328), .disabled = rgb(0x6a7078), .disabledBg = rgb(0x20242a),
-            .listBg = rgb(0x171a1e), .itemHover = rgb(0x262a30), .tableBg = rgb(0x171a1e),
-            .tableAlt = rgb(0x1b1e23), .header = rgb(0x20242a), .headerText = rgb(0x9e9e9e),
-            .scroll = rgb(0x31363d), .checkBorder = rgb(0x3a3f46), .checkBg = rgb(0x171a1e),
-            .inputBg = rgb(0x171a1e), .tabHover = rgb(0xd0d4d9), .onAccent = rgb(0x0b0c0e),
+            .bg = 0x121417_rgb, .card = 0x1c1f24_rgb, .card2 = 0x23282f_rgb, .border = 0x2a2e35_rgb,
+            .text = 0xe0e0e0_rgb, .muted = 0x8a9099_rgb, .btn = 0x262a30_rgb, .btnHover = 0x31363d_rgb,
+            .btnPress = 0x1f2328_rgb, .disabled = 0x6a7078_rgb, .disabledBg = 0x20242a_rgb,
+            .listBg = 0x171a1e_rgb, .itemHover = 0x262a30_rgb, .tableBg = 0x171a1e_rgb,
+            .tableAlt = 0x1b1e23_rgb, .header = 0x20242a_rgb, .headerText = 0x9e9e9e_rgb,
+            .scroll = 0x31363d_rgb, .checkBorder = 0x3a3f46_rgb, .checkBg = 0x171a1e_rgb,
+            .inputBg = 0x171a1e_rgb, .tabHover = 0xd0d4d9_rgb, .onAccent = 0x0b0c0e_rgb,
         };
     }
     return {
-        .bg = rgb(0xf4f5f7), .card = rgb(0xffffff), .card2 = rgb(0xf8fafc), .border = rgb(0xe2e5ea),
-        .text = rgb(0x1f2328), .muted = rgb(0x6b7280), .btn = rgb(0xeceef2), .btnHover = rgb(0xe0e3e8),
-        .btnPress = rgb(0xd8dbe0), .disabled = rgb(0xa0a6ae), .disabledBg = rgb(0xeef0f3),
-        .listBg = rgb(0xffffff), .itemHover = rgb(0xf0f2f5), .tableBg = rgb(0xffffff),
-        .tableAlt = rgb(0xf7f8fa), .header = rgb(0xeceef2), .headerText = rgb(0x4b5563),
-        .scroll = rgb(0xc8ccd2), .checkBorder = rgb(0xc8ccd2), .checkBg = rgb(0xffffff),
-        .inputBg = rgb(0xffffff), .tabHover = rgb(0x3a4048), .onAccent = rgb(0xffffff),
+        .bg = 0xf4f5f7_rgb, .card = 0xffffff_rgb, .card2 = 0xf8fafc_rgb, .border = 0xe2e5ea_rgb,
+        .text = 0x1f2328_rgb, .muted = 0x6b7280_rgb, .btn = 0xeceef2_rgb, .btnHover = 0xe0e3e8_rgb,
+        .btnPress = 0xd8dbe0_rgb, .disabled = 0xa0a6ae_rgb, .disabledBg = 0xeef0f3_rgb,
+        .listBg = 0xffffff_rgb, .itemHover = 0xf0f2f5_rgb, .tableBg = 0xffffff_rgb,
+        .tableAlt = 0xf7f8fa_rgb, .header = 0xeceef2_rgb, .headerText = 0x4b5563_rgb,
+        .scroll = 0xc8ccd2_rgb, .checkBorder = 0xc8ccd2_rgb, .checkBg = 0xffffff_rgb,
+        .inputBg = 0xffffff_rgb, .tabHover = 0x3a4048_rgb, .onAccent = 0xffffff_rgb,
     };
 }
 
@@ -59,13 +57,13 @@ Palette gCurrent = palette(true);
 AColor chipColor(Severity severity) {
     switch (severity) {
         case Severity::OK:
-            return rgb(0x1b5e20);
+            return 0x1b5e20_rgb;
         case Severity::WARN:
-            return rgb(0xe65100);
+            return 0xe65100_rgb;
         case Severity::BAD:
-            return rgb(0xb71c1c);
+            return 0xb71c1c_rgb;
         case Severity::NEUTRAL:
-            return rgb(0x455a64);
+            return 0x455a64_rgb;
     }
     return {};
 }
@@ -73,13 +71,13 @@ AColor chipColor(Severity severity) {
 AColor textColor(Severity severity) {
     switch (severity) {
         case Severity::OK:
-            return rgb(0x66bb6a);
+            return 0x66bb6a_rgb;
         case Severity::WARN:
-            return rgb(0xffa726);
+            return 0xffa726_rgb;
         case Severity::BAD:
-            return rgb(0xef5350);
+            return 0xef5350_rgb;
         case Severity::NEUTRAL:
-            return rgb(0x90a4ae);
+            return 0x90a4ae_rgb;
     }
     return {};
 }
@@ -122,7 +120,7 @@ void apply(AColor accent, bool dark) {
         },
         { c(".summary"), BackgroundGradient { p.card, p.card2, 90_deg }, BoxShadow { 0, 6_dp, 32_dp, 0, shadow } },
         { c::hover(".card"), Border { 1_dp, accent } },
-        { c(".section_header"), BorderBottom { 1_dp, rgb(0x37474f) }, Padding { 0, 0, 4_dp }, Margin { 10_dp, 0, 0 } },
+        { c(".section_header"), BorderBottom { 1_dp, 0x37474f_rgb }, Padding { 0, 0, 4_dp }, Margin { 10_dp, 0, 0 } },
 
         // buttons
         {

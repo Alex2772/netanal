@@ -128,7 +128,7 @@ _<AView> sectionView(const Section& section) {
     if (section.tables.empty() && section.text.empty()) {
         page->addView(Centered {
             text("— no data —"_i18n) AUI_LET {
-                it->setCustomStyle({ TextColor { rgb(0x607d8b) }, FontSize { 13_dp }, Padding { 24_dp } });
+                it->setCustomStyle({ TextColor { 0x607d8b_rgb }, FontSize { 13_dp }, Padding { 24_dp } });
             },
         });
     }
@@ -218,7 +218,7 @@ _<AView> MainWindow::header() {
         Horizontal {
             Centered { emoji(admin ? "bolt" : "warning", 14_dp) },
             text(i18n::text(admin ? ADMIN_TEXT : NO_ADMIN_TEXT))
-                AUI_OVERRIDE_STYLE { TextColor { admin ? rgb(0x66bb6a) : rgb(0xef5350) } },
+                AUI_OVERRIDE_STYLE { TextColor { admin ? 0x66bb6a_rgb : 0xef5350_rgb } },
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
         Button { .content = Label { "Save report…"_i18n }, .onClick = [this] { mTasks << exportReport(); } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } };
@@ -229,10 +229,10 @@ _<AView> MainWindow::footer() {
         Dot { .color = AUI_REACT(*mMonitorEnabled ? monitorColor(*mMonitor) : theme::MONITOR_OFF), .size = 8_dp },
         Caption {
           .text = AUI_REACT(monitorFooter(*mMonitor, *mMonitorEnabled)),
-          .color = AUI_REACT(*mMonitorEnabled && *mMonitor ? monitorColor(*mMonitor) : rgb(0x607d8b)),
+          .color = AUI_REACT(*mMonitorEnabled && *mMonitor ? monitorColor(*mMonitor) : 0x607d8b_rgb),
         },
         SpacerExpanding {},
-        text("NetAnal · v1.0") AUI_OVERRIDE_STYLE { FontSize { 12_dp }, TextColor { rgb(0x455a64) } },
+        text("NetAnal · v1.0") AUI_OVERRIDE_STYLE { FontSize { 12_dp }, TextColor { 0x455a64_rgb } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } };
 }
 
@@ -297,7 +297,7 @@ _<AView> MainWindow::dashboard() {
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
         wrapped(i18n::text("Available means at least 80 % of the sites of the zone answered. The speed is a "
                            "multi-thread download, the ping is the lowest TCP RTT."))
-            AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) }, Expanding { 1, 0 } },
+            AUI_OVERRIDE_STYLE { TextColor { 0x757575_rgb }, Expanding { 1, 0 } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, Padding { 0, 4_dp, 0, 0 } };
 }
 
