@@ -8,6 +8,8 @@
 #include <AUI/View/ATabView.h>
 
 #include "Match.h"
+#include "I18n.h"
+#include "Region.h"
 #include "main_window/Common.h"
 #include "Report.h"
 #include "Shell.h"
@@ -19,24 +21,39 @@ using namespace main_window;
 
 namespace {
 
+/// English; shown in the current language.
 constexpr auto HINTS = std::to_array<AStringView>({
-    "Маршрут в туннель при выключенном VPN — подними метрику адаптера.",
-    "Сломанный Winsock: netsh winsock reset + перезагрузка.",
-    "Мусорные TUN/TAP — удали в Диспетчере устройств (показать скрытые).",
-    "Остаточный прокси — Параметры → Сеть → Прокси.",
-    "DNS: ipconfig /flushdns, проверь NRPT и DoH.",
-    "MTU при обрывах: 1400–1420 на туннельном адаптере.",
+    "A route into the tunnel with the VPN off: raise the metric of the adapter.",
+    "A broken Winsock: netsh winsock reset and a reboot.",
+    "Leftover TUN/TAP adapters: remove them in Device Manager (show the hidden devices).",
+    "A leftover proxy: Settings → Network → Proxy.",
+    "DNS: ipconfig /flushdns, check NRPT and DoH.",
+    "MTU when the connection drops: 1400–1420 on the tunnel adapter.",
 });
 
-/// Rows of the "IP-адреса" card.
-constexpr auto IP_ROWS = std::to_array<std::pair<AStringView, Zone>>({
-    { "В РФ", Zone::RU },
-    { "Наружу", Zone::FOREIGN },
-    { "Заблокированные", Zone::BLOCKED },
-});
+constexpr AStringView ADMIN_TEXT = "administrator rights";
+constexpr AStringView NO_ADMIN_TEXT = "without administrator rights (some of the data is unavailable)";
 
-constexpr AStringView ADMIN_TEXT = "права администратора";
-constexpr AStringView NO_ADMIN_TEXT = "без прав администратора (часть данных недоступна)";
+/// Label of a row of the IP addresses card. The domestic zone is called after the region.
+AString ipRowLabel(Zone zone) {
+    switch (zone) {
+        case Zone::FOREIGN:
+            return "Abroad"_i18n;
+        case Zone::BLOCKED:
+            return "Blocked"_i18n;
+        case Zone::DOMESTIC:
+            break;
+    }
+    switch (region::current()) {
+        case region::Region::RUSSIA:
+            return "In Russia"_i18n;
+        case region::Region::CHINA:
+            return "In China"_i18n;
+        case region::Region::INTERNATIONAL:
+            return "Global"_i18n;
+    }
+    return {};
+}
 
 AString ipText(const AOptional<ZoneIp>& z) {
     if (!z) {
@@ -74,7 +91,7 @@ _<AView> findingRow(AColor color, AStringView icon, const AString& message) {
 _<AView> findingsList(const AVector<Finding>& findings) {
     _<AViewContainer> box = Vertical {} AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } };
     if (findings.empty()) {
-        box->addView(findingRow(theme::textColor(Severity::OK), "check", "Явных проблем не обнаружено."));
+        box->addView(findingRow(theme::textColor(Severity::OK), "check", "No obvious problems found."_i18n));
     }
     for (const auto& f : findings) {
         switch (f.level) {
@@ -94,11 +111,11 @@ _<AView> findingsList(const AVector<Finding>& findings) {
 
 _<AView> hintsList() {
     _<AViewContainer> box = Vertical {
-        Horizontal { emoji("bulb", 14_dp), text("Подсказки", { ".muted", ".w700" }) }
+        Horizontal { emoji("bulb", 14_dp), text("Hints"_i18n, { ".muted", ".w700" }) }
             AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp }, Margin { 10_dp, 0, 0 } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } };
     for (auto hint : HINTS) {
-        box->addView(wrapped("• " + AString(hint)) AUI_LET {
+        box->addView(wrapped("• " + i18n::text(hint)) AUI_LET {
             it->setCustomStyle({ TextColor { theme::MUTED_GREY }, FontSize { 12_dp }, Expanding { 1, 0 } });
         });
     }
@@ -109,7 +126,7 @@ _<AView> sectionView(const Section& section) {
     _<AViewContainer> page = Vertical {} AUI_OVERRIDE_STYLE { Padding { 6_dp }, LayoutSpacing { 4_dp } };
     if (section.tables.empty() && section.text.empty()) {
         page->addView(Centered {
-            text("— нет данных —") AUI_LET {
+            text("— no data —"_i18n) AUI_LET {
                 it->setCustomStyle({ TextColor { rgb(0x607d8b) }, FontSize { 13_dp }, Padding { 24_dp } });
             },
         });
@@ -134,22 +151,22 @@ _<AView> sectionView(const Section& section) {
 
 AString monitorFooter(const AOptional<MonitorResult>& result, bool enabled) {
     if (!enabled) {
-        return "мониторинг выключен";
+        return "monitoring is off"_i18n;
     }
     if (!result) {
-        return "мониторинг активен";
+        return "monitoring is on"_i18n;
     }
     switch (result->state) {
         case MonitorState::OK:
-            return "туннель в норме";
+            return "the tunnel is fine"_i18n;
         case MonitorState::SUSPECT:
-            return "есть сомнения";
+            return "there are doubts"_i18n;
         case MonitorState::BAD:
-            return "туннель нестабилен";
+            return "the tunnel is unstable"_i18n;
         case MonitorState::OFF:
             break;
     }
-    return "VPN выключен";
+    return "VPN off"_i18n;
 }
 
 }   // namespace
@@ -162,7 +179,7 @@ _<AView> MainWindow::header() {
                 Horizontal {
                     Icon { AUI_REACT(emojiUrl(*mChecking ? "hourglass" : "play")) }
                         AUI_OVERRIDE_STYLE { FixedSize { 14_dp, 14_dp } },
-                    Label { AUI_REACT(AString(*mChecking ? "Проверка…" : "Проверить всё")) },
+                    Label { AUI_REACT(AString(*mChecking ? "Checking…"_i18n : "Check everything"_i18n)) },
                 } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } },
             .onClick = [this] { mTasks << refreshAll(); },
         } AUI_LET {
@@ -172,23 +189,24 @@ _<AView> MainWindow::header() {
         CheckBox {
             .checked = AUI_REACT(*mMonitorEnabled),
             .onCheckedChange = [this](bool checked) { mMonitorEnabled = checked; },
-            .content = Label { "Мониторинг туннеля (60 с)" },
+            .content = Label { "Tunnel monitoring (60 s)"_i18n },
         },
         iconButton(emoji("palette", 16_dp), [this] { showAccentMenu(); }),
         iconButton(Icon { AUI_REACT(emojiUrl(*mModeIcon)) } AUI_OVERRIDE_STYLE { FixedSize { 16_dp, 16_dp } },
                    [this] { mDark = !*mDark; }),
+        iconButton(emoji("globe", 16_dp), [this] { showLanguageMenu(); }),
         Button {
-            .content = Horizontal { emoji("clipboard", 16_dp), Label { "Списки" } }
+            .content = Horizontal { emoji("clipboard", 16_dp), Label { "Lists"_i18n } }
                 AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } },
             .onClick = [this] { mTasks << editSiteLists(); },
         },
         SpacerExpanding {},
         Horizontal {
             Centered { emoji(admin ? "bolt" : "warning", 14_dp) },
-            text(AString(admin ? ADMIN_TEXT : NO_ADMIN_TEXT))
+            text(i18n::text(admin ? ADMIN_TEXT : NO_ADMIN_TEXT))
                 AUI_OVERRIDE_STYLE { TextColor { admin ? rgb(0x66bb6a) : rgb(0xef5350) } },
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-        Button { .content = Label { "Сохранить отчёт…" }, .onClick = [this] { mTasks << exportReport(); } },
+        Button { .content = Label { "Save report…"_i18n }, .onClick = [this] { mTasks << exportReport(); } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } };
 }
 
@@ -208,7 +226,7 @@ _<AView> MainWindow::statusCard(AStringView icon, const AString& title, std::ini
     AVector<DetailRow> rows;
     for (auto id : ids) {
         rows << DetailRow {
-            .label = AString(spec(id).row),
+            .label = row(id),
             .value = AUI_REACT(status(id)),
             .country = id == Sid::RESOLVER ? In<AString>(AUI_REACT(*mResolverCountry)) : In<AString>(AString()),
         };
@@ -223,10 +241,10 @@ _<AView> MainWindow::dashboard() {
     }
 
     AVector<DetailRow> ipRows;
-    for (const auto& [label, zone] : IP_ROWS) {
+    for (auto zone : ZONES) {
         const auto& model = mZones[zone];
         ipRows << DetailRow {
-            .label = AString(label),
+            .label = ipRowLabel(zone),
             .value = AUI_REACT(Verdict { ipText(*model->ip) }),
             .country = AUI_REACT(*model->ip ? geoCountry((*model->ip)->geo) : AString()),
         };
@@ -251,20 +269,21 @@ _<AView> MainWindow::dashboard() {
                 .onToggle = [this] { mMonitorEnabled = !*mMonitorEnabled; },
             },
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
-        sectionHeader("pin", "Доступность по зонам"),
+        sectionHeader("pin", "Availability by zone"_i18n),
         zones,
         Horizontal {
-            statusCard("lock", "VPN и маршрутизация",
+            statusCard("lock", "VPN and routing"_i18n,
                        { Sid::VPN, Sid::ROUTE, Sid::SPLIT, Sid::VPN_QUALITY, Sid::DIAGNOSIS }),
             statusCard("compass", "DNS", { Sid::DNS_LIVE, Sid::RESOLVER, Sid::SPLIT_DNS, Sid::CENSORSHIP, Sid::CACHE }),
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
         Horizontal {
-            DetailCard { .icon = "globe", .title = "IP-адреса", .rows = std::move(ipRows) },
-            statusCard("gear", "Система", { Sid::PROXY, Sid::ADAPTERS }),
-            DetailCard { .icon = "gamepad", .title = "UDP (игры)", .rows = std::move(udpRows) },
+            DetailCard { .icon = "globe", .title = "IP addresses"_i18n, .rows = std::move(ipRows) },
+            statusCard("gear", "System"_i18n, { Sid::PROXY, Sid::ADAPTERS }),
+            DetailCard { .icon = "gamepad", .title = "UDP (games)"_i18n, .rows = std::move(udpRows) },
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
-        wrapped("Доступно = ответило >= 80% сайтов зоны. Скорость — многопоточная загрузка, пинг — минимальный "
-                "TCP-RTT.") AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) }, Expanding { 1, 0 } },
+        wrapped(i18n::text("Available means at least 80 % of the sites of the zone answered. The speed is a "
+                           "multi-thread download, the ping is the lowest TCP RTT."))
+            AUI_OVERRIDE_STYLE { TextColor { rgb(0x757575) }, Expanding { 1, 0 } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, Padding { 0, 4_dp, 0, 0 } };
 }
 
@@ -286,7 +305,7 @@ _<AView> MainWindow::systemTab() {
     auto nav = Dynamic<Nav> {
         .value =
             AUI_REACT([&] {
-                Nav n { .titles = { "Онлайн (детально)" }, .selected = *mSystemIndex };
+                Nav n { .titles = { "Online (details)"_i18n }, .selected = *mSystemIndex };
                 for (const auto& s : mSnapshot->sections) {
                     n.titles << s.title;
                 }
@@ -310,7 +329,8 @@ _<AView> MainWindow::systemTab() {
     };
 
     auto onlineTable = StretchTable {
-        .columns = { "Зона", "Проверка", "Цель", "DNS", "TCP 443", "HTTP (прокси)", "HTTP (напрямую)" },
+        .columns = { "Zone"_i18n, "Check"_i18n, "Target"_i18n, "DNS", "TCP 443", "HTTP (proxy)"_i18n,
+                      "HTTP (direct)"_i18n },
         .rows = AUI_REACT(*mOnlineRows),
     }();
     auto page = AScrollArea::Builder().withExpanding().build() AUI_OVERRIDE_STYLE {

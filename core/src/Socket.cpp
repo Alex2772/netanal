@@ -1,5 +1,7 @@
 #include "Socket.h"
 
+#include "I18n.h"
+
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -93,7 +95,7 @@ std::variant<TcpConnected, Failure> tcpConnect(AStringView host, uint16_t port, 
     if (int rc = getaddrinfo(std::string(host).c_str(), std::to_string(port).c_str(), &hints, &info.list); rc != 0) {
         return Failure { resolveError(rc) };
     }
-    Failure failure { "нет адресов" };
+    Failure failure { "no addresses"_i18n };
     for (auto* i = info.list; i; i = i->ai_next) {
         Socket s(i->ai_family, SOCK_STREAM);
         if (!s) {
@@ -109,7 +111,7 @@ std::variant<TcpConnected, Failure> tcpConnect(AStringView host, uint16_t port, 
         pollfd fd { .fd = s.handle, .events = POLLOUT, .revents = 0 };
         const int rc = pollOne(fd, int(timeout.count()));
         if (rc == 0) {
-            failure = { "таймаут" };
+            failure = { "timeout"_i18n };
             continue;
         }
         int error = 0;
@@ -136,7 +138,7 @@ std::variant<UdpReply, Failure> udpExchange(AStringView ip, uint16_t port, std::
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
     if (inet_pton(AF_INET, std::string(ip).c_str(), &addr.sin_addr) != 1) {
-        return Failure { "неверный адрес {}"_format(ip) };
+        return Failure { i18n::text("invalid address {}").format(ip) };
     }
     Socket s(AF_INET, SOCK_DGRAM);
     if (!s) {
@@ -150,7 +152,7 @@ std::variant<UdpReply, Failure> udpExchange(AStringView ip, uint16_t port, std::
     pollfd fd { .fd = s.handle, .events = POLLIN, .revents = 0 };
     const int rc = pollOne(fd, int(timeout.count()));
     if (rc == 0) {
-        return Failure { "таймаут" };
+        return Failure { "timeout"_i18n };
     }
     if (rc < 0) {
         return Failure { lastSocketError() };

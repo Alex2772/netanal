@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "Match.h"
+#include "I18n.h"
 #include "Report.h"
 #include "Theme.h"
 #include "widgets/Basics.h"
@@ -27,14 +28,14 @@ namespace {
 
 Verdict pingVerdict(const net::ZoneStats& z) {
     if (auto avg = net::filteredAvg(z.lats)) {
-        return { .value = "{} мс"_format(std::lround(*avg)), .severity = net::pingSeverity(*avg) };
+        return { .value = net::i18n::text("{} ms").format(std::lround(*avg)), .severity = net::pingSeverity(*avg) };
     }
     return { .value = "—" };
 }
 
 Verdict dnsVerdict(const net::ZoneStats& z) {
     if (auto avg = net::filteredAvg(z.dnsMs)) {
-        return { .value = "{} мс"_format(std::lround(*avg)), .severity = net::dnsSeverity(*avg) };
+        return { .value = net::i18n::text("{} ms").format(std::lround(*avg)), .severity = net::dnsSeverity(*avg) };
     }
     return { .value = "—" };
 }
@@ -43,9 +44,9 @@ Verdict speedVerdict(const net::ZoneStats& z) {
     return match(
         z.speed,
         [](const net::Speed& s) -> Verdict {
-            return { .value = "{:.0f} Мбит/с"_format(s.mbps), .severity = net::speedSeverity(s.mbps) };
+            return { .value = net::i18n::text("{:.0f} Mbit/s").format(s.mbps), .severity = net::speedSeverity(s.mbps) };
         },
-        [](const net::Failure&) -> Verdict { return { .value = "нет", .severity = Severity::BAD }; },
+        [](const net::Failure&) -> Verdict { return { .value = "none"_i18n, .severity = Severity::BAD }; },
         [](net::SpeedPending) -> Verdict { return { .value = "…" }; });
 }
 
@@ -56,7 +57,7 @@ Verdict sitesVerdict(const net::ZoneStats& z) {
     return { .value = "{}/{}"_format(z.ok, z.total), .severity = net::zoneStatus(z.ok, z.total).severity };
 }
 
-/// "пинг, мс · 10–102": the caption with the range of `values`.
+/// "ping, ms · 10–102": the caption with the range of `values`.
 AString rangeCaption(AStringView caption, const AVector<double>& values) {
     if (values.empty()) {
         return AString(caption);
@@ -70,7 +71,7 @@ AString ipText(const AOptional<net::ZoneIp>& ip) {
         return "IP: …";
     }
     if (!ip->ip) {
-        return "не определён";
+        return "undefined"_i18n;
     }
     if (ip->geo && !ip->geo->country.empty()) {
         return "{} · {}"_format(*ip->ip, ip->geo->country);
@@ -125,10 +126,10 @@ _<AView> ZoneCard::operator()() {
         Caption { .text = AUI_REACT(ipText(*m->ip)), .color = IP_TEAL },
       } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } },
       chip,
-      param("Пинг", AUI_REACT(pingVerdict(stats()))),
+      param("Ping"_i18n, AUI_REACT(pingVerdict(stats()))),
       param("DNS", AUI_REACT(dnsVerdict(stats()))),
-      param("Скорость", AUI_REACT(speedVerdict(stats()))),
-      param("Сайтов", AUI_REACT(sitesVerdict(stats()))),
+      param("Speed"_i18n, AUI_REACT(speedVerdict(stats()))),
+      param("Sites"_i18n, AUI_REACT(sitesVerdict(stats()))),
       Progress {
         .value = AUI_REACT(AOptional<float>(stats().total ? float(stats().ok) / float(stats().total) : 0.f)),
         .height = 6_dp,
@@ -137,7 +138,7 @@ _<AView> ZoneCard::operator()() {
       Horizontal {
         emoji("chart", 12_dp),
         Caption {
-          .text = AUI_REACT(rangeCaption("пинг, мс", stats().lats)),
+          .text = AUI_REACT(rangeCaption("ping, ms"_i18n, stats().lats)),
           .size = 11_dp,
           .classes = { ".muted" },
         },
@@ -146,7 +147,7 @@ _<AView> ZoneCard::operator()() {
       Horizontal {
         emoji("signal", 12_dp),
         Caption {
-          .text = AUI_REACT(rangeCaption("скорость, Мбит/с", *m->speedHistory)),
+          .text = AUI_REACT(rangeCaption("speed, Mbit/s"_i18n, *m->speedHistory)),
           .size = 11_dp,
           .classes = { ".muted" },
         },

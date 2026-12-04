@@ -1,8 +1,10 @@
 #include <algorithm>
 #include <thread>
 
+#include "I18n.h"
 #include "ProbeUtil.h"
 #include "Probes.h"
+#include "Region.h"
 #include "Socket.h"
 
 namespace net {
@@ -38,26 +40,65 @@ AVector<std::byte> payloadFor(UdpKind kind) {
     return {};
 }
 
-const PerZone<AVector<UdpTarget>> UDP_TARGETS = { {
-  AVector<UdpTarget> {
-    { .name = "STUN Sipnet", .host = "stun.sipnet.ru", .port = 3478, .kind = UdpKind::STUN },
-    { .name = "NTP VNIIFTRI", .host = "ntp1.vniiftri.ru", .port = 123, .kind = UdpKind::NTP },
-    { .name = "DNS Яндекс", .host = "77.88.8.8", .port = 53, .kind = UdpKind::DNS },
-  },
-  AVector<UdpTarget> {
-    { .name = "STUN Cloudflare", .host = "stun.cloudflare.com", .port = 3478, .kind = UdpKind::STUN },
-    { .name = "NTP Google", .host = "time.google.com", .port = 123, .kind = UdpKind::NTP },
-    { .name = "DNS Cloudflare", .host = "1.1.1.1", .port = 53, .kind = UdpKind::DNS },
-  },
-  AVector<UdpTarget> {},
-} };
+/// The targets of a region; the names are English and shown in the current language.
+using Targets = PerZone<AVector<UdpTarget>>;
+
+const Targets& targets() {
+    using enum region::Region;
+    static const auto TABLE = std::to_array<Targets>({
+      // Russia
+      {
+        AVector<UdpTarget> {
+            { .name = "STUN Sipnet", .host = "stun.sipnet.ru", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP VNIIFTRI", .host = "ntp1.vniiftri.ru", .port = 123, .kind = UdpKind::NTP },
+            { .name = "Yandex DNS", .host = "77.88.8.8", .port = 53, .kind = UdpKind::DNS },
+        },
+        AVector<UdpTarget> {
+            { .name = "STUN Cloudflare", .host = "stun.cloudflare.com", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP Google", .host = "time.google.com", .port = 123, .kind = UdpKind::NTP },
+            { .name = "DNS Cloudflare", .host = "1.1.1.1", .port = 53, .kind = UdpKind::DNS },
+        },
+        {},
+      },
+      // China
+      {
+        AVector<UdpTarget> {
+            { .name = "STUN Xiaomi", .host = "stun.miwifi.com", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP Alibaba", .host = "ntp.aliyun.com", .port = 123, .kind = UdpKind::NTP },
+            { .name = "AliDNS", .host = "223.5.5.5", .port = 53, .kind = UdpKind::DNS },
+        },
+        AVector<UdpTarget> {
+            { .name = "STUN Cloudflare", .host = "stun.cloudflare.com", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP Cloudflare", .host = "time.cloudflare.com", .port = 123, .kind = UdpKind::NTP },
+            { .name = "DNS Cloudflare", .host = "1.1.1.1", .port = 53, .kind = UdpKind::DNS },
+        },
+        {},
+      },
+      // International
+      {
+        AVector<UdpTarget> {
+            { .name = "STUN Cloudflare", .host = "stun.cloudflare.com", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP Cloudflare", .host = "time.cloudflare.com", .port = 123, .kind = UdpKind::NTP },
+            { .name = "DNS Cloudflare", .host = "1.1.1.1", .port = 53, .kind = UdpKind::DNS },
+        },
+        AVector<UdpTarget> {
+            { .name = "STUN Google", .host = "stun.l.google.com", .port = 3478, .kind = UdpKind::STUN },
+            { .name = "NTP Google", .host = "time.google.com", .port = 123, .kind = UdpKind::NTP },
+            { .name = "DNS Google", .host = "8.8.8.8", .port = 53, .kind = UdpKind::DNS },
+        },
+        {},
+      },
+    });
+    static_assert(TABLE.size() == region::REGIONS.size());
+    return TABLE[size_t(region::current())];
+}
 
 }   // namespace
 
-std::span<const UdpTarget> udpTargets(Zone zone) { return UDP_TARGETS[zone]; }
+std::span<const UdpTarget> udpTargets(Zone zone) { return targets()[zone]; }
 
 UdpProbeResult udpProbe(const UdpTarget& target, std::chrono::milliseconds timeout, int attempts) {
-    UdpProbeResult r { .name = AString(target.name), .host = AString(target.host), .port = target.port };
+    UdpProbeResult r { .name = i18n::text(target.name), .host = AString(target.host), .port = target.port };
     auto ip = resolveIpv4(target.host);
     if (auto* failure = std::get_if<Failure>(&ip)) {
         r.error = "DNS: {}"_format(failure->error);
@@ -77,7 +118,7 @@ UdpProbeResult udpProbe(const UdpTarget& target, std::chrono::milliseconds timeo
     r.loss = round1(double(r.sent - r.received) * 100 / r.sent);
     if (rtts.empty()) {
         r.loss = 100;
-        r.error = "нет ответа";
+        r.error = "no reply"_i18n;
         return r;
     }
     double sum = 0;
@@ -93,7 +134,7 @@ UdpProbeResult udpProbe(const UdpTarget& target, std::chrono::milliseconds timeo
 UdpZoneResult udpZoneTest(Zone zone) {
     const auto targets = udpTargets(zone);
     if (targets.empty()) {
-        return UdpZoneFailed { .error = "нет целей" };
+        return UdpZoneFailed { .error = "no targets"_i18n };
     }
     AVector<UdpProbeResult> results;
     for (const auto& t : targets) {
@@ -113,7 +154,7 @@ UdpZoneResult udpZoneTest(Zone zone) {
         }
     }
     if (rtts.empty()) {
-        return UdpZoneFailed { .error = "UDP не отвечает", .results = std::move(results) };
+        return UdpZoneFailed { .error = "UDP does not answer"_i18n, .results = std::move(results) };
     }
     std::ranges::sort(ports);
     double sum = 0;

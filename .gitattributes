@@ -1,0 +1,2 @@
+# The catalogs are read by AI18n byte for byte: a CRLF would end up in every value.
+*.lang text eol=lf

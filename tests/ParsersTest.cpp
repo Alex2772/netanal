@@ -1,10 +1,27 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <ranges>
+
+#include <AUI/Util/kAUI.h>
+
+#include "I18n.h"
 #include "Parsers.h"
+#include "Region.h"
 #include "Sites.h"
 #include "Verdicts.h"
 
 using namespace net;
+
+namespace {
+
+/// Sets the region for the test and restores the one of the language afterwards.
+struct RegionScope {
+    explicit RegionScope(region::Region region) { region::set(region); }
+    ~RegionScope() { region::set(region::forLanguage(i18n::language())); }
+};
+
+}   // namespace
 
 TEST(Parsers, RoutePrint) {
     constexpr AStringView TEXT = R"(===========================================================================
@@ -57,6 +74,34 @@ TEST(Parsers, IpconfigAdapters) {
     EXPECT_FALSE(isTunnelAdapter(adapters[0]));
 }
 
+TEST(Parsers, IpconfigAdaptersChinese) {
+    // the output of a Chinese Windows
+    constexpr AStringView TEXT = R"(Windows IP 配置
+
+以太网适配器 Ethernet:
+
+   描述. . . . . . . . . . . . : Realtek PCIe GbE Family Controller
+   DHCP 已启用. . . . . . . . . : 是
+   IPv4 地址 . . . . . . . . . . . . : 192.168.1.10(首选)
+   默认网关. . . . . . . . . . . . : 192.168.1.1
+   DNS 服务器. . . . . . . . . . . : 223.5.5.5
+
+未知适配器 AmneziaVPN:
+
+   媒体状态. . . . . . . . . . . : 媒体已断开连接
+   描述. . . . . . . . . . . . : AmneziaVPN tunnel
+)";
+    const auto adapters = parseIpconfigAdapters(TEXT);
+    ASSERT_EQ(adapters.size(), 2);
+    EXPECT_EQ(adapters[0].name, "Ethernet");
+    EXPECT_EQ(adapters[0].ipv4, "192.168.1.10");
+    EXPECT_EQ(adapters[0].gateway, "192.168.1.1");
+    EXPECT_EQ(adapters[0].dns, (AVector<AString> { "223.5.5.5" }));
+    EXPECT_EQ(adapters[1].name, "AmneziaVPN");
+    EXPECT_TRUE(adapters[1].unknown);
+    EXPECT_TRUE(isTunnelAdapter(adapters[1]));
+}
+
 TEST(Parsers, DisplayDns) {
     constexpr AStringView TEXT = R"(    example.com
     ----------------------------------------
@@ -100,23 +145,23 @@ TEST(Parsers, TunnelTrafficFraction) {
 
 TEST(Verdicts, ZoneStatus) {
     EXPECT_EQ(zoneStatus(0, 0).value, "—");
-    EXPECT_EQ(zoneStatus(20, 25), (Verdict { "ДОСТУПНО", Severity::OK }));
-    EXPECT_EQ(zoneStatus(19, 25), (Verdict { "ЧАСТИЧНО", Severity::WARN }));
-    EXPECT_EQ(zoneStatus(12, 25), (Verdict { "НЕДОСТУПНО", Severity::BAD }));
+    EXPECT_EQ(zoneStatus(20, 25), (Verdict { "REACHABLE"_i18n, Severity::OK }));
+    EXPECT_EQ(zoneStatus(19, 25), (Verdict { "PARTIAL"_i18n, Severity::WARN }));
+    EXPECT_EQ(zoneStatus(12, 25), (Verdict { "UNREACHABLE"_i18n, Severity::BAD }));
 }
 
 TEST(Verdicts, SplitTunneling) {
     const auto status = [](AStringView ru, AStringView foreign, AStringView blocked) {
         PerZone<ZoneIp> zones;
-        zones[Zone::RU].ip = AString(ru);
+        zones[Zone::DOMESTIC].ip = AString(ru);
         zones[Zone::FOREIGN].ip = AString(foreign);
         zones[Zone::BLOCKED].ip = AString(blocked);
         return splitTunnelingStatus(zones, true);
     };
     EXPECT_EQ(status("1.1.1.1", "2.2.2.2", "2.2.2.2").severity, Severity::OK);
     EXPECT_EQ(status("1.1.1.1", "1.1.1.1", "2.2.2.2"),
-              (Verdict { "Активен (только заблокированные -> 2.2.2.2)", Severity::OK }));
-    EXPECT_EQ(status("1.1.1.1", "1.1.1.1", "1.1.1.1").value, "Нет (полный туннель)");
+              (Verdict { i18n::text("Active (only blocked -> {})").format("2.2.2.2"), Severity::OK }));
+    EXPECT_EQ(status("1.1.1.1", "1.1.1.1", "1.1.1.1").value, "No (full tunnel)"_i18n);
 }
 
 TEST(Verdicts, FilteredAvg) {
@@ -137,8 +182,44 @@ TEST(Verdicts, Severities) {
 }
 
 TEST(Sites, Defaults) {
-    for (auto zone : ZONES) {
-        EXPECT_EQ(defaultSites(zone).size(), 25) << zoneName(zone);
+    for (auto region : region::REGIONS) {
+        RegionScope scope(region);
+        for (auto zone : ZONES) {
+            EXPECT_EQ(defaultSites(zone).size(), 25) << region::id(region) << ' ' << zoneName(zone).toStdString();
+        }
     }
     EXPECT_EQ(hostOf("https://www.gosuslugi.ru/path?q"), "www.gosuslugi.ru");
+}
+
+TEST(Sites, Regions) {
+    {
+        RegionScope scope(region::Region::CHINA);
+        // the domestic list of China is Chinese, and nothing of Russia is left in it
+        const auto& domestic = defaultSites(Zone::DOMESTIC);
+        EXPECT_TRUE(std::ranges::any_of(domestic, [](const Site& s) { return s.url.endsWith("baidu.com"); }));
+        EXPECT_FALSE(std::ranges::any_of(domestic, [](const Site& s) { return s.url.endsWith("yandex.ru"); }));
+        EXPECT_EQ(zoneKey(Zone::DOMESTIC), "domestic");
+        EXPECT_EQ(sitesFile().filename(), "sites.cn.json");
+    }
+    {
+        RegionScope scope(region::Region::RUSSIA);
+        // the keys of the original program, so its sites.json can be read
+        EXPECT_EQ(zoneKey(Zone::DOMESTIC), "RU");
+        EXPECT_EQ(sitesFile().filename(), "sites.json");
+    }
+    EXPECT_TRUE(region::fromId("intl") == region::Region::INTERNATIONAL);
+    EXPECT_FALSE(region::fromId("xx").hasValue());
+}
+
+TEST(Sites, SiteListsOfFile) {
+    // the keys of both kinds are read, a zone that is missing falls back to the built-in list
+    RegionScope scope(region::Region::CHINA);
+    const auto lists = parseSiteLists(
+        R"({"domestic": ["https://example.cn"], "foreign": [["Example", "https://example.com"]]})");
+    EXPECT_EQ(lists[Zone::DOMESTIC].size(), 1);
+    EXPECT_EQ(lists[Zone::DOMESTIC].first().url, "https://example.cn");
+    EXPECT_EQ(lists[Zone::FOREIGN].first().name, "Example");
+    EXPECT_EQ(lists[Zone::BLOCKED].size(), 25);
+    const auto legacy = parseSiteLists(R"({"RU": ["https://ya.ru"]})");
+    EXPECT_EQ(legacy[Zone::DOMESTIC].size(), 1);
 }

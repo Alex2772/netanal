@@ -16,7 +16,7 @@ struct Table {
     AVector<AVector<AString>> rows;
 };
 
-/// One page of the "Система" tab.
+/// One page of the System tab.
 struct Section {
     AString title;
     AVector<Table> tables;
@@ -83,7 +83,7 @@ struct SystemStatus {
     Verdict cache;
     Verdict winsock;
     Verdict adapters;
-    /// The tunnel is up and carries traffic ("Активен").
+    /// The tunnel is up and carries traffic ("Active").
     bool vpnActive = false;
 };
 

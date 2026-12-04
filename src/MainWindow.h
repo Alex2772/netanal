@@ -10,6 +10,8 @@
 
 #include "Dns.h"
 #include "Online.h"
+#include "Region.h"
+#include "Settings.h"
 #include "System.h"
 #include "Tray.h"
 #include "Verdicts.h"
@@ -55,7 +57,7 @@ private:
     std::array<AProperty<AOptional<net::Verdict>>, size_t(Sid::COUNT)> mStatus;
     AProperty<AString> mResolverCountry;
     net::PerZone<AProperty<AOptional<net::Verdict>>> mUdp;
-    AProperty<AString> mStatusText = "Готово";
+    AProperty<AString> mStatusText = "Ready"_i18n;
 
     // online check
     net::SiteLists mSites;
@@ -117,6 +119,14 @@ private:
 
     void applyTheme();
     void showAccentMenu();
+
+    // language and region
+    void showLanguageMenu();
+    void chooseLanguage(AStringView code);
+    void chooseRegion(net::region::Region region);
+    /// Saves `settings`, which the language and the region make use of only after a restart: offers one.
+    void restartWith(net::Settings settings);
+    void relaunch();
 
     void showNormal();
     void quitApp();

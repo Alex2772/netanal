@@ -1,5 +1,7 @@
 #include "Shell.h"
 
+#include "I18n.h"
+
 #include <algorithm>
 
 #include "Utf8.h"
@@ -17,7 +19,7 @@ AString runRaw(const AVector<AString>& command, std::chrono::milliseconds timeou
     }
     auto& [out, err] = std::get<platform::ProcessOutput>(result);
     if (!isValidUtf8(out) || !isValidUtf8(err)) {
-        return "[ошибка: вывод не в UTF-8]";
+        return "[error: output is not UTF-8]"_i18n;
     }
     AString text = std::move(out);
     if (!AString(err).trim().empty()) {
@@ -48,6 +50,10 @@ AVector<AString> lines(AStringView text) {
 bool containsAny(AStringView haystack, std::span<const AStringView> lowercasePatterns) {
     const auto low = AString(haystack).lowercase();
     return std::ranges::any_of(lowercasePatterns, [&](AStringView p) { return low.contains(p); });
+}
+
+bool containsAny(AStringView haystack, std::initializer_list<AStringView> lowercasePatterns) {
+    return containsAny(haystack, std::span(lowercasePatterns.begin(), lowercasePatterns.size()));
 }
 
 AString join(std::span<const AString> items, AStringView separator) {

@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
+#include "I18n.h"
 #include "Match.h"
+#include "Shell.h"
 
 namespace net {
 
@@ -14,7 +16,7 @@ AString describeDefaults(std::span<const Route> defaults) {
         if (!result.empty()) {
             result += "; ";
         }
-        result += "{} -> {} (метрика {})"_format(r.gateway, r.iface, r.metric);
+        result += i18n::text("{} -> {} (metric {})").format(r.gateway, r.iface, r.metric);
     }
     return result;
 }
@@ -33,27 +35,27 @@ void analyzeRoutes(const SystemSnapshot& s, AVector<Finding>& out) {
     if (defaults.size() > 1 && anyViaTunnel && bestViaTunnel) {
         out << Finding {
             .level = Level::ERR,
-            .message =
-                "Маршрут по умолчанию уходит в туннель: {} -> {} (метрика {}) — приоритетнее физического "
-                "шлюза. ВЕСЬ трафик идёт через VPN-туннель, даже если VPN «отключён». Все шлюзы: {}"_format(
-                    best.gateway, best.iface, best.metric, desc)
+            .message = i18n::text("The default route goes into the tunnel: {} -> {} (metric {}), ahead of the "
+                                  "physical gateway. ALL traffic goes through the VPN tunnel even with the VPN "
+                                  "off. All gateways: {}")
+                        .format(best.gateway, best.iface, best.metric, desc)
         };
         return;
     }
     if (defaults.size() > 1) {
         out << Finding {
             .level = Level::WARN,
-            .message =
-                "Несколько маршрутов по умолчанию: {}. Проверь метрики — трафик может уходить не туда."_format(desc)
+            .message = i18n::text("Several default routes: {}. Check the metrics: the traffic may go the wrong way.")
+                        .format(desc)
         };
         return;
     }
     if (bestViaTunnel) {
         out << Finding {
             .level = Level::WARN,
-            .message =
-                "Единственный маршрут по умолчанию идёт через туннель ({}). Без поднятого "
-                "туннеля интернет не заработает."_format(best.iface)
+            .message = i18n::text("The only default route goes through the tunnel ({}). Without the tunnel up "
+                                  "there is no Internet.")
+                        .format(best.iface)
         };
     }
 }
@@ -63,22 +65,22 @@ void analyzeAdapters(const SystemSnapshot& s, AVector<Finding>& out) {
         if (isTunnelAdapter(a)) {
             out << Finding {
                 .level = Level::WARN,
-                .message =
-                    "Найден виртуальный/туннельный адаптер «{}» ({}). Остаточные "
-                    "TUN/TAP/WireGuard-адаптеры часто ломают маршрутизацию."_format(a.name, a.desc)
+                .message = i18n::text("A virtual or tunnel adapter '{}' ({}) is found. Leftover TUN/TAP/WireGuard "
+                                      "adapters often break routing.")
+                            .format(a.name, a.desc)
             };
         } else if (isVmAdapter(a)) {
             out << Finding {
                 .level = Level::INFO,
-                .message = "Адаптер виртуальной машины «{}» ({}) — обычно безвреден."_format(a.name, a.desc)
+                .message = i18n::text("The virtual machine adapter '{}' ({}) is usually harmless.")
+                            .format(a.name, a.desc)
             };
         }
         if (a.unknown) {
             out << Finding {
                 .level = Level::INFO,
-                .message =
-                    "Адаптер «{}» помечен как «неизвестный» — обычно это "
-                    "скрытый/остаточный драйвер."_format(a.name)
+                .message = i18n::text("The adapter '{}' is marked as unknown: usually a hidden or leftover driver.")
+                            .format(a.name)
             };
         }
         for (const auto& dns : a.dns) {
@@ -86,9 +88,9 @@ void analyzeAdapters(const SystemSnapshot& s, AVector<Finding>& out) {
             if (isTunnelIp(d) || d.startsWith("10.") || d.startsWith("127.")) {
                 out << Finding {
                     .level = Level::WARN,
-                    .message =
-                        "DNS на адаптере «{}» указывает на туннельный/локальный резолвер {}. "
-                        "Если туннель выключен — DNS перестанет работать."_format(a.name, d)
+                    .message = i18n::text("The DNS of the adapter '{}' points to a tunnel or local resolver {}. "
+                                          "With the tunnel off, DNS stops working.")
+                                .format(a.name, d)
                 };
             }
         }
@@ -101,16 +103,17 @@ void analyzeProxy(const SystemSnapshot& s, AVector<Finding>& out) {
         if (server.contains("127.0.0.1") || server.contains("localhost")) {
             out << Finding {
                 .level = Level::WARN,
-                .message =
-                    "Системный прокси включён и указывает на локальный порт: {}. Если "
-                    "прокси-клиент выключен — приложения останутся без интернета."_format(server)
+                .message = i18n::text("The system proxy is on and points to a local port: {}. With the proxy "
+                                      "client off, the applications lose the Internet.")
+                            .format(server)
             };
         } else {
-            out << Finding { .level = Level::WARN, .message = "Системный прокси включён: {}"_format(server) };
+            out << Finding { .level = Level::WARN, .message = i18n::text("The system proxy is on: {}").format(server) };
         }
     }
     if (!s.proxy.pacUrl.empty()) {
-        out << Finding { .level = Level::INFO, .message = "Настроен PAC-скрипт: {}"_format(s.proxy.pacUrl) };
+        out << Finding { .level = Level::INFO,
+                         .message = i18n::text("A PAC script is set: {}").format(s.proxy.pacUrl) };
     }
 }
 
@@ -128,14 +131,14 @@ void analyzeDnsCache(const SystemSnapshot& s, AVector<Finding>& out) {
     if (auto sus = suspiciousRecords(*records)) {
         out << Finding {
             .level = Level::WARN,
-            .message =
-                "В DNS-кэше {} записей разрешаются в подозрительные адреса (loopback/частные). "
-                "Очистка кэша заставит переразрешить имена."_format(sus)
+            .message = i18n::text("{} entries of the DNS cache resolve to suspicious addresses (loopback or "
+                                  "private). Flushing the cache makes the names resolve again.")
+                        .format(sus)
         };
         return;
     }
     out << Finding {
-        .level = Level::INFO, .message = "DNS-кэш: {} записей, подозрительных не найдено."_format(records->size())
+        .level = Level::INFO, .message = i18n::text("DNS cache: {} entries, none suspicious.").format(records->size())
     };
 }
 
@@ -144,16 +147,17 @@ void analyzeWinsock(const SystemSnapshot& s, AVector<Finding>& out) {
     if (auto third = thirdPartyLsp(s.winsock); !third.empty()) {
         out << Finding {
             .level = Level::WARN,
-            .message =
-                "Winsock: обнаружено {} сторонних LSP-провайдера (не Microsoft). netsh winsock reset вернёт каталог к "
-                "стандартному (нужна перезагрузка)."_format(third.size()),
+            .message = i18n::text("Winsock: {} third-party LSP providers (not Microsoft) are found. netsh winsock "
+                                  "reset restores the standard catalog (a reboot is needed).")
+                        .format(third.size()),
         };
         return;
     }
     if (!base.empty()) {
         out << Finding {
             .level = Level::INFO,
-            .message = "Winsock: каталог стандартный ({} базовых провайдеров), сторонних LSP нет."_format(base.size()),
+            .message = i18n::text("Winsock: the catalog is standard ({} base providers), no third-party LSP.")
+                        .format(base.size()),
         };
     }
 }
@@ -161,13 +165,15 @@ void analyzeWinsock(const SystemSnapshot& s, AVector<Finding>& out) {
 Verdict cacheVerdict(const DnsCache& cache) {
     return match(
         cache,
-        [](dns_cache::NeedsAdmin) { return Verdict { .value = "нужны права админа", .severity = Severity::NEUTRAL }; },
-        [](dns_cache::Unavailable) { return Verdict { .value = "н/д", .severity = Severity::NEUTRAL }; },
+        [](dns_cache::NeedsAdmin) {
+            return Verdict { .value = "admin rights needed"_i18n, .severity = Severity::NEUTRAL };
+        },
+        [](dns_cache::Unavailable) { return Verdict { .value = "n/a"_i18n, .severity = Severity::NEUTRAL }; },
         [](const dns_cache::Records& records) {
             if (auto sus = suspiciousRecords(records)) {
-                return Verdict { .value = "{} подозр."_format(sus), .severity = Severity::WARN };
+                return Verdict { .value = i18n::text("{} suspicious").format(sus), .severity = Severity::WARN };
             }
-            return Verdict { .value = "Чистый", .severity = Severity::OK };
+            return Verdict { .value = "Clean"_i18n, .severity = Severity::OK };
         });
 }
 
@@ -195,7 +201,7 @@ AVector<WinsockProvider> baseLsp(std::span<const WinsockProvider> providers) {
     AVector<WinsockProvider> result;
     std::ranges::copy_if(providers, std::back_inserter(result), [](const WinsockProvider& p) {
         const auto type = p.type.lowercase();
-        return type.contains("базовый") || type.contains("base");
+        return containsAny(type, { "базовый", "base", "基本" });
     });
     return result;
 }
@@ -248,17 +254,15 @@ AVector<Finding> analyze(const SystemSnapshot& snapshot) {
     if (snapshot.nrptPolicies > 0) {
         findings << Finding {
             .level = Level::WARN,
-            .message =
-                "Обнаружены NRPT-политики разрешения имён — их оставляют VPN-клиенты, они "
-                "часто ломают DNS."
+            .message = "NRPT name resolution policies are found: VPN clients leave them behind, and they often "
+                       "break DNS."_i18n
         };
     }
     if (!snapshot.hostsEntries.empty()) {
         findings << Finding {
             .level = Level::INFO,
-            .message =
-                "В hosts есть активные записи ({} шт.) — проверь, что они намеренные "
-                "(вкладка hosts)."_format(snapshot.hostsEntries.size())
+            .message = i18n::text("hosts has active entries ({}): check that they are intentional (the hosts page).")
+                        .format(snapshot.hostsEntries.size())
         };
     }
     analyzeDnsCache(snapshot, findings);
@@ -273,49 +277,49 @@ SystemStatus determineStatus(const SystemSnapshot& snapshot) {
     const bool active = !tunnel.activeTunnels.empty();
     status.vpnActive = active && tunnel.carriesTraffic();
     if (status.vpnActive) {
-        status.vpn = { .value = "Активен", .severity = Severity::OK };
+        status.vpn = { .value = "Active"_i18n, .severity = Severity::OK };
     } else if (active) {
-        status.vpn = { .value = "Адаптер поднят, без маршрута", .severity = Severity::WARN };
+        status.vpn = { .value = "Adapter up, no route"_i18n, .severity = Severity::WARN };
     } else if (!tunnel.tunnelAdapters.empty()) {
-        status.vpn = { .value = "Выключен (остался адаптер)", .severity = Severity::WARN };
+        status.vpn = { .value = "Off (adapter left)"_i18n, .severity = Severity::WARN };
     } else {
-        status.vpn = { .value = "Выключен", .severity = Severity::NEUTRAL };
+        status.vpn = { .value = "Off"_i18n, .severity = Severity::NEUTRAL };
     }
 
     if (tunnel.carriesTraffic()) {
-        status.route = { .value = "Через туннель", .severity = Severity::OK };
+        status.route = { .value = "Through the tunnel"_i18n, .severity = Severity::OK };
     } else if (tunnel.capture.fraction > 0) {
-        status.route = { .value = "Частично через туннель", .severity = Severity::WARN };
+        status.route = { .value = "Partly through the tunnel"_i18n, .severity = Severity::WARN };
     } else {
-        status.route = { .value = "Напрямую", .severity = Severity::NEUTRAL };
+        status.route = { .value = "Direct"_i18n, .severity = Severity::NEUTRAL };
     }
 
     status.proxy =
         snapshot.proxy.enabled
-            ? Verdict { .value = "Включён ({})"_format(snapshot.proxy.server), .severity = Severity::WARN }
-            : Verdict { .value = "Выключен", .severity = Severity::NEUTRAL };
+            ? Verdict { .value = i18n::text("On ({})").format(snapshot.proxy.server), .severity = Severity::WARN }
+            : Verdict { .value = "Off"_i18n, .severity = Severity::NEUTRAL };
 
     status.cache = cacheVerdict(snapshot.dnsCache);
 
     if (auto third = thirdPartyLsp(snapshot.winsock); !third.empty()) {
-        status.winsock = { .value = "{} сторонних"_format(third.size()), .severity = Severity::WARN };
+        status.winsock = { .value = i18n::text("{} third-party").format(third.size()), .severity = Severity::WARN };
     } else if (!baseLsp(snapshot.winsock).empty()) {
-        status.winsock = { .value = "Стандартный", .severity = Severity::OK };
+        status.winsock = { .value = "Standard"_i18n, .severity = Severity::OK };
     } else {
-        status.winsock = { .value = "н/д", .severity = Severity::NEUTRAL };
+        status.winsock = { .value = "n/a"_i18n, .severity = Severity::NEUTRAL };
     }
 
     if (tunnel.tunnelAdapters.empty()) {
-        status.adapters = { .value = "Нет", .severity = Severity::OK };
+        status.adapters = { .value = "None"_i18n, .severity = Severity::OK };
     } else if (auto leftover = tunnel.tunnelAdapters.size() - tunnel.activeTunnels.size()) {
         status.adapters = {
-            .value = "{} шт ({} активн., {} остаточн.)"_format(
-                tunnel.tunnelAdapters.size(), tunnel.activeTunnels.size(), leftover),
+            .value = i18n::text("{} ({} active, {} left)")
+                        .format(tunnel.tunnelAdapters.size(), tunnel.activeTunnels.size(), leftover),
             .severity = Severity::WARN
         };
     } else {
         status.adapters = {
-            .value = "{} шт (активные)"_format(tunnel.tunnelAdapters.size()), .severity = Severity::NEUTRAL
+            .value = i18n::text("{} (active)").format(tunnel.tunnelAdapters.size()), .severity = Severity::NEUTRAL
         };
     }
     return status;

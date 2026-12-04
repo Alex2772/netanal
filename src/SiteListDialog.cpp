@@ -7,6 +7,7 @@
 #include <AUI/View/ATabView.h>
 
 #include "Shell.h"
+#include "I18n.h"
 #include "Widgets.h"
 
 using namespace ass;
@@ -33,7 +34,7 @@ SiteListDialog::Result SiteListDialog::ask(AWindow& parent, const SiteLists& cur
 
 SiteListDialog::SiteListDialog(AWindow& parent, const SiteLists& current, Result::Resolver resolver)
   : AWindow(Init {
-        .title = "Списки сайтов для проверки",
+        .title = "Site lists to check"_i18n,
         .width = 720_dp,
         .height = 560_dp,
         .parent = Init::Parent { .window = parent, .modal = true },
@@ -49,26 +50,27 @@ SiteListDialog::SiteListDialog(AWindow& parent, const SiteLists& current, Result
         };
     }
     setContents(Vertical {
-        wrapped("Один URL на строку. Имя берётся из домена. Списки сохраняются в sites.json рядом с утилитой.",
+        wrapped(i18n::text("One URL per line. The name comes from the domain. The lists are saved in sites.json next "
+                          "to the program."),
                 { ".muted" }),
         TabView { std::move(tabs) } AUI_OVERRIDE_STYLE { Expanding {} },
         Horizontal {
-            Button { .content = Label { "Сбросить к дефолтным" }, .onClick = [this] { reset(); } },
+            Button { .content = Label { "Reset to defaults"_i18n }, .onClick = [this] { reset(); } },
             SpacerExpanding {},
             Button {
-                .content = Label { "Сохранить" },
+                .content = Label { "Save"_i18n },
                 .onClick =
                     [this] {
                         mResolver.supplyValue(values());
                         close();
                     },
             } AUI_LET { it->addAssName(".primary"); },
-            Button { .content = Label { "Отмена" }, .onClick = [this] { close(); } },
+            Button { .content = Label { "Cancel"_i18n }, .onClick = [this] { close(); } },
         } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
     } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } });
 }
 
-// the first result wins: after "Сохранить" this one is ignored
+// the first result wins: after Save this one is ignored
 SiteListDialog::~SiteListDialog() { mResolver.supplyValue(std::nullopt); }
 
 void SiteListDialog::reset() {

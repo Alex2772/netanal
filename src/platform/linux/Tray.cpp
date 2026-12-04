@@ -10,6 +10,7 @@
 #include "DBusMenu.h"
 #include "Notifications.h"
 #include "StatusNotifierItem.h"
+#include "I18n.h"
 
 namespace {
 
@@ -72,8 +73,8 @@ Tray::Tray(Actions actions) : mImpl(std::make_unique<Impl>()) {
     mImpl->menu = std::make_unique<DBusMenu>(
         connection,
         AVector<DBusMenu::Item> {
-          { .label = "Открыть NetAnal", .onClick = open },
-          { .label = "Выйти", .onClick = onUiThread(mImpl->actions, &Actions::onQuit) },
+          { .label = "Open NetAnal"_i18n, .onClick = open },
+          { .label = "Quit"_i18n, .onClick = onUiThread(mImpl->actions, &Actions::onQuit) },
         });
     mImpl->item = std::make_unique<StatusNotifierItem>(
         connection, StatusNotifierItem::Args { .title = "NetAnal", .menu = DBusMenu::PATH, .onActivate = open });

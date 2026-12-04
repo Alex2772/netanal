@@ -8,7 +8,7 @@ namespace net {
 /// Colour class of a verdict shown on a card.
 enum class Severity { OK, WARN, BAD, NEUTRAL };
 
-/// A short verdict: "Активен" / "Через туннель" / "Чистый".
+/// A short verdict: "Active" / "Through the tunnel" / "Clean".
 struct Verdict {
     AString value;
     Severity severity = Severity::NEUTRAL;
@@ -16,7 +16,7 @@ struct Verdict {
     bool operator==(const Verdict&) const = default;
 };
 
-/// Level of a finding on the "Сводка" tab.
+/// Level of a finding on the Summary tab.
 enum class Level { ERR, WARN, INFO };
 
 struct Finding {

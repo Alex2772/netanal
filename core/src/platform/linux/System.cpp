@@ -7,6 +7,7 @@
 
 #include <AUI/Common/AMap.h>
 
+#include "I18n.h"
 #include "Shell.h"
 #include "System.h"
 
@@ -100,14 +101,14 @@ AVector<AString> resolvConfServers() {
 }
 
 Section collectAdapters(const NetworkState& network) {
-    Table table { .name = "Сетевые адаптеры (ip addr)",
-                  .columns = { "Имя", "Описание", "IPv4", "Шлюз", "DNS", "Состояние", "DHCP" } };
+    Table table { .name = "Network adapters (ip addr)"_i18n,
+                  .columns = { "Name"_i18n, "Description"_i18n, "IPv4", "Gateway"_i18n, "DNS", "State"_i18n, "DHCP" } };
     for (const auto& a : network.adapters) {
         table.rows << AVector<AString> { a.name, a.desc, a.ipv4, a.gateway, join(a.dns, ", "), a.status, a.dhcp };
     }
-    return { .title = "Адаптеры",
+    return { .title = "Adapters"_i18n,
              .tables = { std::move(table) },
-             .text = network.adaptersText.empty() ? "[ip addr: пусто]" : network.adaptersText };
+             .text = network.adaptersText.empty() ? "[ip addr: empty]"_i18n : network.adaptersText };
 }
 
 dns_cache::Records parseResolvedCache(AStringView text) {
@@ -135,7 +136,7 @@ dns_cache::Records parseResolvedCache(AStringView text) {
 
 Section collectDns(SystemSnapshot& snapshot) {
     Section section { .title = "DNS" };
-    Table resolv { .name = "/etc/resolv.conf", .columns = { "Параметр", "Значение" } };
+    Table resolv { .name = "/etc/resolv.conf", .columns = { "Parameter"_i18n, "Value"_i18n } };
     for (const auto& line : lines(readFile("/etc/resolv.conf").valueOr(""))) {
         auto s = trimmed(line);
         if (s.empty() || s.startsWith("#")) {
@@ -145,25 +146,25 @@ Section collectDns(SystemSnapshot& snapshot) {
         resolv.rows << AVector<AString> { s.substr(0, space), space == AString::NPOS ? "" : trimmed(s.substr(space)) };
     }
     if (resolv.rows.empty()) {
-        resolv.rows << AVector<AString> { "—", "пусто" };
+        resolv.rows << AVector<AString> { "—", "empty"_i18n };
     }
     section.tables << std::move(resolv);
 
-    Table links { .name = "DNS-серверы по интерфейсам (systemd-resolved)", .columns = { "Интерфейс", "DNS" } };
+    Table links { .name = "DNS servers per interface (systemd-resolved)"_i18n, .columns = { "Interface"_i18n, "DNS" } };
     for (const auto& [link, servers] : linkDns()) {
         links.rows << AVector<AString> { link, join(servers, ", ") };
     }
     if (links.rows.empty()) {
-        links.rows << AVector<AString> { "—", "systemd-resolved не используется" };
+        links.rows << AVector<AString> { "—", "systemd-resolved is not used"_i18n };
     }
     section.tables << std::move(links);
 
     // the resolver cache: exactly what 'resolvectl flush-caches' clears
     if (!isAdmin()) {
         snapshot.dnsCache = dns_cache::NeedsAdmin {};
-        section.tables << Table { .name = "DNS-кэш резолвера (нужны права root)",
-                                  .columns = { "Имя", "IP (из кэша)" },
-                                  .rows = { { "—", "перезапусти программу от root, чтобы увидеть кэш" } } };
+        section.tables << Table { .name = "Resolver DNS cache (root rights needed)"_i18n,
+                                  .columns = { "Name"_i18n, "IP (from cache)"_i18n },
+                                  .rows = { { "—", "restart the program as root to see the cache"_i18n } } };
     } else if (auto raw = runRaw({ "resolvectl", "show-cache" }, 10s); raw.startsWith("[")) {
         snapshot.dnsCache = dns_cache::Unavailable {};
     } else {
@@ -171,14 +172,15 @@ Section collectDns(SystemSnapshot& snapshot) {
         const auto suspicious = std::ranges::count_if(records, [](const CacheRecord& r) {
             return std::ranges::any_of(r.ips, [](const AString& ip) { return isSuspiciousCacheIp(ip); });
         });
-        Table cache { .name = "DNS-кэш резолвера: {} записей (подозрительных: {}). Очищается: resolvectl "
-                              "flush-caches"_format(records.size(), suspicious),
-                      .columns = { "Имя", "IP (из кэша)" } };
+        Table cache { .name = i18n::text("Resolver DNS cache: {} entries (suspicious: {}). Cleared by: resolvectl "
+                                          "flush-caches")
+                              .format(records.size(), suspicious),
+                      .columns = { "Name"_i18n, "IP (from cache)"_i18n } };
         for (const auto& r : records | std::views::take(40)) {
             cache.rows << AVector<AString> { r.name, join(r.ips, ", ") };
         }
         if (cache.rows.empty()) {
-            cache.rows << AVector<AString> { "—", "кэш пуст" };
+            cache.rows << AVector<AString> { "—", "the cache is empty"_i18n };
         }
         section.tables << std::move(cache);
         snapshot.dnsCache = std::move(records);
@@ -188,13 +190,13 @@ Section collectDns(SystemSnapshot& snapshot) {
 }
 
 Section collectRoutes(const NetworkState& network) {
-    Section section { .title = "Маршруты / MTU", .text = network.routesText };
+    Section section { .title = "Routes / MTU"_i18n, .text = network.routesText };
     const auto tunnelIps = tunnelInterfaceIps(network.adapters);
-    Table defaults { .name = "Маршруты по умолчанию (IPv4, все таблицы, отсортированы по метрике)",
-                     .columns = { "Шлюз", "Интерфейс", "Метрика", "Тип" } };
+    Table defaults { .name = "Default routes (IPv4, all tables, sorted by metric)"_i18n,
+                     .columns = { "Gateway"_i18n, "Interface"_i18n, "Metric"_i18n, "Type"_i18n } };
     for (const auto& r : defaultRoutes(network.routes)) {
         defaults.rows << AVector<AString> { r.gateway, r.iface, AString::number(r.metric),
-                                            routeThroughTunnel(r, tunnelIps) ? "туннель" : "физический" };
+                                            routeThroughTunnel(r, tunnelIps) ? "tunnel"_i18n : "physical"_i18n };
     }
     if (defaults.rows.empty()) {
         defaults.rows << AVector<AString> { "—", "—", "—", "—" };
@@ -204,9 +206,10 @@ Section collectRoutes(const NetworkState& network) {
     auto capture = tunnelTrafficFraction(network.routes, tunnelIps);
     if (!capture.routes.empty()) {
         std::ranges::sort(capture.routes, {}, [](const Route& r) { return maskToPrefix(r.mask).valueOr(99); });
-        Table captured { .name = "Маршруты-захваты через туннель (полный туннель, ~{:.0f}% адресов)"_format(
-                             capture.fraction * 100),
-                         .columns = { "Сеть", "Интерфейс", "Метрика" } };
+        Table captured { .name = i18n::text("Capture routes through the tunnel (full tunnel, ~{:.0f}% of the "
+                                          "addresses)")
+                              .format(capture.fraction * 100),
+                         .columns = { "Network"_i18n, "Interface"_i18n, "Metric"_i18n } };
         for (const auto& r : capture.routes) {
             captured.rows << AVector<AString> { "{}/{}"_format(r.network, maskToPrefix(r.mask).valueOr(0)),
                                                 r.iface, AString::number(r.metric) };
@@ -214,7 +217,8 @@ Section collectRoutes(const NetworkState& network) {
         section.tables << std::move(captured);
     }
 
-    Table interfaces { .name = "Интерфейсы (MTU, ip link)", .columns = { "Адаптер", "Состояние", "Тип", "MTU" } };
+    Table interfaces { .name = "Interfaces (MTU, ip link)"_i18n,
+                       .columns = { "Adapter"_i18n, "State"_i18n, "Type"_i18n, "MTU" } };
     for (const auto& link : array(json({ "ip", "-j", "link" }))) {
         interfaces.rows << AVector<AString> { field(link, "ifname"), field(link, "operstate"), field(link, "link_type"),
                                               field(link, "mtu") };
@@ -232,10 +236,10 @@ AString gsetting(AStringView schema, AStringView key) {
 }
 
 Section collectProxy(SystemSnapshot& snapshot) {
-    Section section { .title = "Прокси" };
+    Section section { .title = "Proxy"_i18n };
     const auto mode = gsetting("org.gnome.system.proxy", "mode");
     if (!mode.empty()) {
-        Table gnome { .name = "Системный прокси (GNOME, gsettings)", .columns = { "Параметр", "Значение" } };
+        Table gnome { .name = "System proxy (GNOME, gsettings)"_i18n, .columns = { "Parameter"_i18n, "Value"_i18n } };
         gnome.rows << AVector<AString> { "mode", mode };
         AString server;
         for (AString kind : { "https", "http", "socks" }) {
@@ -258,7 +262,7 @@ Section collectProxy(SystemSnapshot& snapshot) {
         section.tables << std::move(gnome);
     }
 
-    Table env { .name = "Прокси из переменных окружения", .columns = { "Переменная", "Значение" } };
+    Table env { .name = "Proxy from the environment variables"_i18n, .columns = { "Variable"_i18n, "Value"_i18n } };
     for (AString name : { "http_proxy", "https_proxy", "all_proxy", "no_proxy", "ftp_proxy", "HTTP_PROXY",
                           "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "FTP_PROXY" }) {
         if (auto value = std::getenv(name.toStdString().c_str())) {
@@ -266,7 +270,7 @@ Section collectProxy(SystemSnapshot& snapshot) {
         }
     }
     if (env.rows.empty()) {
-        env.rows << AVector<AString> { "—", "не заданы" };
+        env.rows << AVector<AString> { "—", "not set"_i18n };
     }
     section.tables << std::move(env);
     return section;
@@ -274,10 +278,10 @@ Section collectProxy(SystemSnapshot& snapshot) {
 
 Section collectHosts(SystemSnapshot& snapshot) {
     constexpr AStringView HOSTS_PATH = "/etc/hosts";
-    Table table { .name = "Активные записи в hosts", .columns = { "Строка" } };
+    Table table { .name = "Active entries in hosts"_i18n, .columns = { "Row"_i18n } };
     auto text = readFile(fs::path(std::string(HOSTS_PATH)));
     if (!text) {
-        return { .title = "hosts", .tables = { table }, .text = "[не удалось прочитать hosts]" };
+        return { .title = "hosts", .tables = { table }, .text = "[could not read hosts]"_i18n };
     }
     for (const auto& line : lines(*text)) {
         auto s = trimmed(line);
@@ -289,7 +293,7 @@ Section collectHosts(SystemSnapshot& snapshot) {
     if (table.rows.empty()) {
         table.rows << AVector<AString> { "—" };
     }
-    return { .title = "hosts", .tables = { std::move(table) }, .text = "Файл: {}"_format(HOSTS_PATH) };
+    return { .title = "hosts", .tables = { std::move(table) }, .text = i18n::text("File: {}").format(HOSTS_PATH) };
 }
 
 struct Process {
@@ -323,29 +327,29 @@ AVector<Process> processes() {
 }
 
 AString translateUnitState(const AString& active, const AString& sub) {
-    static const AMap<AString, AString> SUB = {
-        { "running", "Работает" },   { "exited", "Завершилась" }, { "dead", "Остановлена" },
-        { "failed", "Сбой" },        { "start", "Запускается" },  { "stop", "Останавливается" },
-        { "auto-restart", "Перезапуск" },
+    static const AMap<AString, AStringView> SUB = {
+        { "running", "Running" },   { "exited", "Exited" }, { "dead", "Stopped" },
+        { "failed", "Failed" },     { "start", "Starting" }, { "stop", "Stopping" },
+        { "auto-restart", "Restarting" },
     };
     if (auto it = SUB.find(sub); it != SUB.end()) {
-        return it->second;
+        return i18n::text(it->second);
     }
     return "{} ({})"_format(active, sub);
 }
 
 AString translateEnabled(const AString& state) {
-    static const AMap<AString, AString> MAP = {
-        { "enabled", "Авто" }, { "disabled", "Отключена" }, { "static", "Статическая" },
-        { "masked", "Заблокирована" }, { "indirect", "Косвенная" }, { "generated", "Сгенерирована" },
+    static const AMap<AString, AStringView> MAP = {
+        { "enabled", "Auto" }, { "disabled", "Disabled" }, { "static", "Static" },
+        { "masked", "Masked" }, { "indirect", "Indirect" }, { "generated", "Generated" },
     };
     auto it = MAP.find(state);
-    return it != MAP.end() ? it->second : state;
+    return it != MAP.end() ? i18n::text(it->second) : state;
 }
 
 Section collectProcesses() {
-    Section section { .title = "Процессы / Службы" };
-    Table procs { .name = "Запущенные VPN/прокси-процессы", .columns = { "PID", "Процесс", "Путь" } };
+    Section section { .title = "Processes / Services"_i18n };
+    Table procs { .name = "Running VPN and proxy processes"_i18n, .columns = { "PID", "Process"_i18n, "Path"_i18n } };
     for (const auto& p : processes()) {
         if (containsAny(p.name, VPN_PROCESS_PATTERNS) || containsAny(p.path, VPN_PROCESS_PATTERNS)) {
             procs.rows << AVector<AString> { p.pid, p.name, p.path };
@@ -358,8 +362,8 @@ Section collectProcesses() {
 
     AVector<AStringView> patterns(VPN_PROCESS_PATTERNS.begin(), VPN_PROCESS_PATTERNS.end());
     patterns.insert(patterns.end(), VPN_SERVICE_EXTRA_PATTERNS.begin(), VPN_SERVICE_EXTRA_PATTERNS.end());
-    Table services { .name = "Службы VPN-инструментов (systemd)",
-                     .columns = { "Имя", "Отображаемое имя", "Состояние", "Тип запуска" } };
+    Table services { .name = "VPN tool services (systemd)"_i18n,
+                     .columns = { "Name"_i18n, "Display name"_i18n, "State"_i18n, "Start type"_i18n } };
     for (const auto& line : lines(runRaw(
              { "systemctl", "list-units", "--type=service", "--all", "--no-legend", "--plain", "--no-pager" }))) {
         auto parts = AString(AString(line).trimDoubleSpace().trim()).split(' ');
@@ -385,30 +389,30 @@ Section collectProcesses() {
 }
 
 Section collectFirewall() {
-    Section section { .title = "Брандмауэр" };
-    Table state { .name = "Состояние брандмауэра", .columns = { "Средство", "Состояние" } };
+    Section section { .title = "Firewall"_i18n };
+    Table state { .name = "Firewall state"_i18n, .columns = { "Tool"_i18n, "State"_i18n } };
     state.rows << AVector<AString> { "firewalld", runRaw({ "firewall-cmd", "--state" }, 5s) };
-    if (auto ufw = runRaw({ "ufw", "status" }, 5s); !ufw.startsWith("[ошибка")) {
+    if (auto ufw = runRaw({ "ufw", "status" }, 5s); !ufw.startsWith("[error"_i18n)) {
         state.rows << AVector<AString> { "ufw", lines(ufw).first() };
     }
     const auto ruleset = isAdmin() ? runRaw({ "nft", "list", "ruleset" }) : AString {};
     if (ruleset.empty()) {
-        state.rows << AVector<AString> { "nftables", isAdmin() ? "правил нет" : "нужны права root" };
+        state.rows << AVector<AString> { "nftables", isAdmin() ? "no rules"_i18n : "root rights needed"_i18n };
     } else {
         const auto tables =
             std::ranges::count_if(lines(ruleset), [](const AString& l) { return l.startsWith("table "); });
-        state.rows << AVector<AString> { "nftables", "{} таблиц"_format(tables) };
+        state.rows << AVector<AString> { "nftables", i18n::text("{} tables").format(tables) };
     }
     section.tables << std::move(state);
 
-    Table rules { .name = "Правила nftables, связанные с VPN", .columns = { "Правило" } };
+    Table rules { .name = "nftables rules related to VPN"_i18n, .columns = { "Rule"_i18n } };
     for (const auto& line : lines(ruleset)) {
         if (containsAny(line, VPN_PROCESS_PATTERNS) || containsAny(line, VPN_ADAPTER_PATTERNS)) {
             rules.rows << AVector<AString> { trimmed(line) };
         }
     }
     if (rules.rows.empty()) {
-        rules.rows << AVector<AString> { isAdmin() ? "—" : "— (нужны права root)" };
+        rules.rows << AVector<AString> { isAdmin() ? "—" : "— (root rights needed)"_i18n };
     }
     section.tables << std::move(rules);
     return section;
@@ -416,8 +420,8 @@ Section collectFirewall() {
 
 Section collectListeners() {
     static const std::regex PROCESS(R"re(\(\("([^"]+)",pid=(\d+))re");
-    Table table { .name = "Слушающие TCP-порты (локальные прокси/сервисы)",
-                  .columns = { "Локальный адрес:порт", "PID", "Процесс" } };
+    Table table { .name = "Listening TCP ports (local proxies and services)"_i18n,
+                  .columns = { "Local address:port"_i18n, "PID", "Process"_i18n } };
     for (const auto& line : lines(runRaw({ "ss", "-ltnpH" }))) {
         auto parts = AString(AString(line).trimDoubleSpace().trim()).split(' ');
         if (parts.size() < 5) {
@@ -437,7 +441,7 @@ Section collectListeners() {
             table.rows << AVector<AString> { local, "?", "?" };
         }
     }
-    return { .title = "Порты (ss)", .tables = { std::move(table) } };
+    return { .title = "Ports (ss)"_i18n, .tables = { std::move(table) } };
 }
 
 Section collectTcp() {
@@ -452,11 +456,11 @@ Section collectTcp() {
         "net/ipv4/conf/all/rp_filter",
         "net/ipv6/conf/all/disable_ipv6",
     });
-    Table table { .name = "Параметры TCP/IP ядра (/proc/sys)", .columns = { "Параметр", "Значение" } };
+    Table table { .name = "Kernel TCP/IP parameters (/proc/sys)"_i18n, .columns = { "Parameter"_i18n, "Value"_i18n } };
     for (auto param : PARAMS) {
         auto key = AString(param);
         auto value = readFile(fs::path("/proc/sys") / std::string(param));
-        table.rows << AVector<AString> { key.replacedAll("/", "."), value ? trimmed(*value) : AString("н/д") };
+        table.rows << AVector<AString> { key.replacedAll("/", "."), value ? trimmed(*value) : AString("n/a"_i18n) };
     }
     return { .title = "TCP (sysctl)", .tables = { std::move(table) } };
 }
@@ -499,7 +503,7 @@ NetworkState readNetworkState() {
                 }
             }
         }
-        adapter.dhcp = dynamic ? "Да" : "Нет";
+        adapter.dhcp = dynamic ? "Yes"_i18n : "No"_i18n;
         for (const auto& r : routes) {
             if (field(r, "dst") == "default" && field(r, "dev") == adapter.name && field(r, "table").empty()) {
                 adapter.gateway = field(r, "gateway");

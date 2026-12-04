@@ -4,6 +4,7 @@
 #include <ws2tcpip.h>
 
 #include <AUI/Common/AString.h>
+#include <AUI/i18n/AI18n.h>
 
 /// Winsock side of Socket.cpp.
 namespace net::platform {
@@ -26,17 +27,17 @@ inline AString lastSocketError() {
     const int code = WSAGetLastError();
     switch (code) {
         case WSAECONNREFUSED:
-            return "соединение отклонено";
+            return "connection refused"_i18n;
         case WSAETIMEDOUT:
-            return "таймаут";
+            return "timeout"_i18n;
         case WSAENETUNREACH:
-            return "сеть недоступна";
+            return "network unreachable"_i18n;
         case WSAEHOSTUNREACH:
-            return "узел недоступен";
+            return "host unreachable"_i18n;
         case WSAECONNRESET:
-            return "соединение сброшено";
+            return "connection reset"_i18n;
         default:
-            return "ошибка сокета {}"_format(code);
+            return i18n::text("socket error {}").format(code);
     }
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <variant>
 
 #include <AUI/Common/ASet.h>
@@ -13,23 +14,18 @@ namespace net {
 // ---- endpoints -------------------------------------------------------------------------------------------------
 
 struct NamedServer {
+    /// English; shown in the current language.
     AStringView name;
     AStringView address;
 };
 
-inline constexpr auto DNS_SERVERS = std::to_array<NamedServer>({
-  { .name = "Cloudflare", .address = "1.1.1.1" },
-  { .name = "Cloudflare-2", .address = "1.0.0.1" },
-  { .name = "Google", .address = "8.8.8.8" },
-  { .name = "Google-2", .address = "8.8.4.4" },
-  { .name = "Quad9", .address = "9.9.9.9" },
-  { .name = "Яндекс DNS", .address = "77.88.8.8" },
-});
+/// Public resolvers of the current region, probed over UDP/53.
+std::span<const NamedServer> dnsServers();
 
 /// Large static files without rate limits.
 AVector<AStringView> speedEndpoints(Zone zone);
 
-/// Services echoing the client IP. With split routing the RU and foreign IPs differ.
+/// Services echoing the client IP. With split routing the domestic and the foreign IPs differ.
 AVector<AStringView> echoServers(Zone zone);
 
 /// Where to connect to learn the local path of a zone (direct / tunnel).
@@ -105,14 +101,16 @@ PerZone<AOptional<Egress>> detectEgress(const ASet<AString>& tunnelIps, std::chr
 enum class UdpKind { STUN, NTP, DNS };
 
 struct UdpTarget {
+    /// English; shown in the current language.
     AStringView name;
     AStringView host;
     uint16_t port;
     UdpKind kind;
 };
 
-/// STUN 3478, NTP 123, DNS 53; only the addresses differ between zones. There is no "Заблокированные" row: UDP is not
-/// blocked in Russia (blocking happens on TCP/SNI) and QUIC conflicts with Xray.
+/// STUN 3478, NTP 123, DNS 53; only the addresses differ between zones. There is no blocked row: in Russia UDP is
+/// not blocked (the blocking is on TCP/SNI) and QUIC conflicts with Xray; in China the blocked servers do not answer
+/// at all.
 std::span<const UdpTarget> udpTargets(Zone zone);
 
 struct UdpProbeResult {

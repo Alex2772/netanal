@@ -5,6 +5,7 @@
 #include <shlobj.h>
 
 #include "Shell.h"
+#include "I18n.h"
 #include "Utf8.h"
 #include "Wide.h"
 #include "platform/Process.h"
@@ -100,7 +101,9 @@ std::variant<platform::ProcessOutput, platform::ProcessFailure> platform::execut
     PROCESS_INFORMATION pi {};
     if (!CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
                         &pi)) {
-        return ProcessFailure { "[ошибка: не удалось запустить {} (код {})]"_format(command.first(), GetLastError()) };
+        return ProcessFailure {
+            i18n::text("[error: could not start {} (code {})]").format(command.first(), GetLastError())
+        };
     }
     Handle process(pi.hProcess);
     Handle thread(pi.hThread);
@@ -117,7 +120,7 @@ std::variant<platform::ProcessOutput, platform::ProcessFailure> platform::execut
     outReader.join();
     errReader.join();
     if (!finished) {
-        return ProcessFailure { "[таймаут]" };
+        return ProcessFailure { "[timeout]"_i18n };
     }
     return ProcessOutput { decode(stdOut), decode(stdErr) };
 }

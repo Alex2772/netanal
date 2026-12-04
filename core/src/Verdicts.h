@@ -5,8 +5,9 @@
 
 namespace net {
 
-/// Whether a site counts as reachable. For RU a certificate error after a successful TCP connect is the missing
-/// Ministry of Digital Development CA, not unavailability.
+/// Whether a site counts as reachable. For the domestic zone a certificate error after a successful TCP connect is
+/// a certificate authority the probe does not know (the Russian Ministry of Digital Development one, a Chinese one),
+/// not unavailability.
 bool siteReachable(const SiteResult& result);
 
 struct SpeedPending {};
@@ -22,10 +23,10 @@ struct ZoneStats {
     SpeedState speed;
 };
 
-/// ДОСТУПНО at >= 80 % of the sites, НЕДОСТУПНО below 50 %, otherwise ЧАСТИЧНО.
+/// REACHABLE at >= 80 % of the sites, UNREACHABLE below 50 %, otherwise PARTIAL.
 Verdict zoneStatus(size_t ok, size_t total);
 
-/// Quality of an active VPN by the absolute speed through the tunnel (zone "Зарубежные").
+/// Quality of an active VPN by the absolute speed through the tunnel (the foreign zone).
 Verdict vpnQualityVerdict(const ZoneStats& foreign);
 
 struct ZoneIp {
@@ -36,7 +37,7 @@ struct ZoneIp {
     bool operator==(const ZoneIp&) const = default;
 };
 
-/// Is split tunneling working (RU directly, the rest through the tunnel).
+/// Is split tunneling working (the domestic zone directly, the rest through the tunnel).
 Verdict splitTunnelingStatus(const PerZone<ZoneIp>& zones, bool vpnActive);
 
 /// Heuristic diagnosis by zone availability; empty when everything is fine or there is no data yet.
@@ -64,7 +65,7 @@ constexpr Severity udpSeverity(double rtt, double loss) {
     return loss > 0 || rtt > 150 ? Severity::WARN : Severity::OK;
 }
 
-/// "Сайты" counters: "RU 3/25  ·  Зарубежные 0/25  ·  ...".
+/// Counters of the checked sites: "RU 3/25  ·  Foreign sites 0/25  ·  ...".
 AString zoneCountsText(const PerZone<AVector<bool>>& cells);
 
 }   // namespace net

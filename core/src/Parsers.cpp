@@ -31,8 +31,10 @@ std::smatch search(const std::string& s, const std::regex& re) {
 }   // namespace
 
 AVector<Route> parseRoutePrint(AStringView text) {
-    static const std::regex ACTIVE("Активные маршруты|Active Routes");
-    static const std::regex PERSISTENT("Постоянные маршруты|Persistent Routes");
+    // the output of Russian, English and Chinese Windows
+    // the output of Russian, English and Chinese Windows
+    static const std::regex ACTIVE("Активные маршруты|Active Routes|活动路由");
+    static const std::regex PERSISTENT("Постоянные маршруты|Persistent Routes|永久路由");
     static const std::regex ROW(R"(^\s*(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+(\S+)\s+(\d+)\s*$)");
     AVector<Route> routes;
     bool inActive = false;
@@ -65,16 +67,22 @@ AVector<Route> parseRoutePrint(AStringView text) {
 }
 
 AVector<Adapter> parseIpconfigAdapters(AStringView text) {
-    static constexpr auto UNKNOWN_PREFIXES = std::to_array<AStringView>({ "Неизвестный адаптер", "Unknown adapter" });
+    static constexpr auto UNKNOWN_PREFIXES =
+        std::to_array<AStringView>({ "Неизвестный адаптер", "Unknown adapter", "未知适配器" });
+    // the longest first: "适配器" alone is tried last
     static constexpr auto TYPE_PREFIXES = std::to_array<AStringView>({
         "Адаптер Ethernet",
         "Ethernet adapter",
+        "以太网适配器",
         "Адаптер беспроводной локальной сети",
         "Wireless LAN adapter",
+        "无线局域网适配器",
         "Адаптер туннеля",
         "Tunnel adapter",
+        "隧道适配器",
         "Адаптер",
         "Adapter",
+        "适配器",
     });
     static const std::regex FIELD(R"(^(.+?)\s*\.+\s*:\s*(.*)$)");
 
@@ -124,18 +132,18 @@ AVector<Adapter> parseIpconfigAdapters(AStringView text) {
         const auto key = trimmed(m[1].str()).lowercase();
         const auto value = trimmed(m[2].str());
         last = Field::NONE;
-        if (key.contains("описание") || key.contains("description")) {
+        if (containsAny(key, { "описание", "description", "描述" })) {
             cur.desc = value;
-        } else if (key.contains("ipv4") && (key.contains("адрес") || key.contains("address"))) {
+        } else if (key.contains("ipv4") && containsAny(key, { "адрес", "address", "地址" })) {
             cur.ipv4 = cutAddress(value);
-        } else if (key.contains("шлюз") || key.contains("gateway")) {
+        } else if (containsAny(key, { "шлюз", "gateway", "网关" })) {
             cur.gateway = value;
             last = Field::GATEWAY;
-        } else if (key.contains("состояние среды") || key.contains("media state")) {
+        } else if (containsAny(key, { "состояние среды", "media state", "媒体状态" })) {
             cur.status = value;
-        } else if (key.contains("dhcp") && (key.contains("включен") || key.contains("enabled"))) {
+        } else if (key.contains("dhcp") && containsAny(key, { "включен", "enabled", "已启用" })) {
             cur.dhcp = value;
-        } else if (key.contains("dns") && !key.contains("суффикс") && !key.contains("suffix")) {
+        } else if (key.contains("dns") && !containsAny(key, { "суффикс", "suffix", "后缀" })) {
             if (!value.empty()) {
                 cur.dns << value;
             }
@@ -153,12 +161,12 @@ AVector<CacheRecord> parseDisplayDns(AStringView text) {
         if (s.empty()) {
             continue;
         }
-        if (s.contains("Имя записи") || s.contains("Record Name")) {
+        if (containsAny(s, { "Имя записи", "Record Name", "记录名称" })) {
             auto m = search(s.toStdString(), VALUE);
             records << CacheRecord { .name = m.empty() ? s : trimmed(m[1].str()) };
             continue;
         }
-        if (records.empty() || !(s.contains("Запись") || s.contains("Record")) || !s.contains(":")) {
+        if (records.empty() || !containsAny(s, { "Запись", "Record", "记录" }) || !s.contains(":")) {
             continue;
         }
         auto value = trimmed(AStringView(s).substr(s.find(':') + 1));
@@ -170,10 +178,10 @@ AVector<CacheRecord> parseDisplayDns(AStringView text) {
 }
 
 AVector<WinsockProvider> parseWinsockCatalog(AStringView text) {
-    static const std::regex DESC(R"(Описание\s*[:.]+\s*(.+))");
-    static const std::regex PATH(R"(Путь поставщика\s*[:.]+\s*(.+))");
-    static const std::regex TYPE(R"(Тип элемента\s*[:.]+\s*(.+))");
-    static constexpr AStringView SEPARATOR = "Элемент поставщика";
+    static const std::regex DESC(R"((?:Описание|Description|描述)\s*[:.]+\s*(.+))");
+    static const std::regex PATH(R"((?:Путь поставщика|Provider Path|提供程序路径)\s*[:.]+\s*(.+))");
+    static const std::regex TYPE(R"((?:Тип элемента|Entry Type|条目类型)\s*[:.]+\s*(.+))");
+    static const std::regex SEPARATOR(R"(Элемент поставщика|Winsock Catalog \S+ Provider Entry|Winsock 目录.*提供程序项)");
 
     auto group = [](const std::string& block, const std::regex& re) -> AString {
         auto m = search(block, re);
@@ -183,15 +191,18 @@ AVector<WinsockProvider> parseWinsockCatalog(AStringView text) {
     AVector<WinsockProvider> providers;
     size_t pos = 0;
     while (pos <= text.size()) {
-        auto next = text.find(SEPARATOR, pos);
+        const auto rest = AStringView(text).substr(pos).toStdString();
+        std::smatch separator;
+        const bool found = std::regex_search(rest, separator, SEPARATOR);
+        const auto next = found ? pos + separator.position(0) : AStringView::npos;
         const auto block = std::string(text.substr(pos, next == AStringView::npos ? AStringView::npos : next - pos));
         if (auto desc = group(block, DESC); !desc.empty()) {
             providers << WinsockProvider { .type = group(block, TYPE), .desc = desc, .path = group(block, PATH) };
         }
-        if (next == AStringView::npos) {
+        if (!found) {
             break;
         }
-        pos = next + SEPARATOR.size();
+        pos = next + separator.length(0);
     }
     return providers;
 }
@@ -297,7 +308,7 @@ bool isDefaultRoute(const Route& route) { return route.network == "0.0.0.0" && r
 
 bool isOnLink(const Route& route) {
     const auto gw = route.gateway.lowercase();
-    return gw == "on-link" || gw == "связанный";
+    return gw == "on-link" || gw == "связанный" || gw == "在链路上";
 }
 
 TunnelCapture tunnelTrafficFraction(std::span<const Route> routes, const ASet<AString>& tunnelIps) {

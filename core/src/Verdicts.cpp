@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <numeric>
 
+#include "I18n.h"
 #include "Match.h"
+#include "Sites.h"
 
 namespace net {
 
@@ -34,7 +36,7 @@ bool siteReachable(const SiteResult& result) {
         return true;
     }
     const bool tcpOk = std::holds_alternative<Ms>(result.tcp);
-    return result.zone == Zone::RU && tcpOk && (sslError(result.http) || sslError(result.httpDirect));
+    return result.zone == Zone::DOMESTIC && tcpOk && (sslError(result.http) || sslError(result.httpDirect));
 }
 
 Verdict zoneStatus(size_t ok, size_t total) {
@@ -43,12 +45,12 @@ Verdict zoneStatus(size_t ok, size_t total) {
     }
     const double r = double(ok) / double(total);
     if (r >= 0.8) {
-        return { .value = "ДОСТУПНО", .severity = Severity::OK };
+        return { .value = "REACHABLE"_i18n, .severity = Severity::OK };
     }
     if (r < 0.5) {
-        return { .value = "НЕДОСТУПНО", .severity = Severity::BAD };
+        return { .value = "UNREACHABLE"_i18n, .severity = Severity::BAD };
     }
-    return { .value = "ЧАСТИЧНО", .severity = Severity::WARN };
+    return { .value = "PARTIAL"_i18n, .severity = Severity::WARN };
 }
 
 Verdict vpnQualityVerdict(const ZoneStats& foreign) {
@@ -57,92 +59,100 @@ Verdict vpnQualityVerdict(const ZoneStats& foreign) {
         auto sorted = foreign.lats;
         std::ranges::sort(sorted);
         if (const auto median = int(sorted[sorted.size() / 2])) {
-            latency = " · {} мс"_format(median);
+            latency = i18n::text(" · {} ms").format(median);
         }
     }
     return match(
         foreign.speed,
-        [](SpeedPending) -> Verdict { return { .value = "проверяется…", .severity = Severity::NEUTRAL }; },
+        [](SpeedPending) -> Verdict { return { .value = "checking…"_i18n, .severity = Severity::NEUTRAL }; },
         [](const Failure&) -> Verdict {
-            return { .value = "Туннель не пропускает трафик", .severity = Severity::BAD };
+            return { .value = "The tunnel passes no traffic"_i18n, .severity = Severity::BAD };
         },
         [&](const Speed& s) -> Verdict {
-            const auto base = "{:.1f} Мбит/с{}"_format(s.mbps, latency);
+            const auto base = i18n::text("{:.1f} Mbit/s{}").format(s.mbps, latency);
             if (s.mbps < 1.0) {
-                return { .value = "Критически низкая скорость ({})"_format(base), .severity = Severity::BAD };
+                return { .value = i18n::text("Critically slow ({})").format(base), .severity = Severity::BAD };
             }
             if (s.mbps < 5.0) {
-                return { .value = "Сильно режется ({})"_format(base), .severity = Severity::BAD };
+                return { .value = i18n::text("Heavily throttled ({})").format(base), .severity = Severity::BAD };
             }
             if (s.mbps < 15) {
-                return { .value = "Медленно ({})"_format(base), .severity = Severity::WARN };
+                return { .value = i18n::text("Slow ({})").format(base), .severity = Severity::WARN };
             }
-            return { .value = "В порядке ({})"_format(base), .severity = Severity::OK };
+            return { .value = i18n::text("OK ({})").format(base), .severity = Severity::OK };
         });
 }
 
 Verdict splitTunnelingStatus(const PerZone<ZoneIp>& zones, bool vpnActive) {
     if (!vpnActive) {
-        return { .value = "VPN выключен", .severity = Severity::NEUTRAL };
+        return { .value = "VPN off"_i18n, .severity = Severity::NEUTRAL };
     }
-    const auto& ru = zones[Zone::RU];
+    const auto& domestic = zones[Zone::DOMESTIC];
     const auto& foreign = zones[Zone::FOREIGN];
-    if (ru.ip && foreign.ip && *ru.ip != *foreign.ip) {
-        return { .value = "Активен (RU -> {}, зарубеж -> {})"_format(*ru.ip, *foreign.ip), .severity = Severity::OK };
+    if (domestic.ip && foreign.ip && *domestic.ip != *foreign.ip) {
+        return { .value = i18n::text("Active ({} -> {}, foreign -> {})")
+                     .format(zoneShortName(Zone::DOMESTIC), *domestic.ip, *foreign.ip),
+                 .severity = Severity::OK };
     }
     // fallback: the local path, for WireGuard/AmneziaWG where routing is IP-level
-    if (ru.egress && foreign.egress && !ru.egress->viaTunnel && foreign.egress->viaTunnel) {
-        return { .value = "Активен (RU напрямую)", .severity = Severity::OK };
+    if (domestic.egress && foreign.egress && !domestic.egress->viaTunnel && foreign.egress->viaTunnel) {
+        return { .value = i18n::text("Active ({} direct)").format(zoneShortName(Zone::DOMESTIC)),
+                 .severity = Severity::OK };
     }
     // only the blocked resources go through the tunnel (geosite/geoip ru-blocked rules)
     const auto& blocked = zones[Zone::BLOCKED];
-    if (ru.ip && blocked.ip && *ru.ip != *blocked.ip) {
-        return { .value = "Активен (только заблокированные -> {})"_format(*blocked.ip), .severity = Severity::OK };
+    if (domestic.ip && blocked.ip && *domestic.ip != *blocked.ip) {
+        return { .value = i18n::text("Active (only blocked -> {})").format(*blocked.ip), .severity = Severity::OK };
     }
-    if (foreign.ip && ru.ip == foreign.ip) {
-        return { .value = "Нет (полный туннель)", .severity = Severity::NEUTRAL };
+    if (foreign.ip && domestic.ip == foreign.ip) {
+        return { .value = "No (full tunnel)"_i18n, .severity = Severity::NEUTRAL };
     }
-    return { .value = "не определён", .severity = Severity::NEUTRAL };
+    return { .value = "undefined"_i18n, .severity = Severity::NEUTRAL };
 }
 
 AOptional<Verdict> vpnDiagnosis(const PerZone<ZoneStats>& zones, bool vpnActive) {
-    const auto ru = ratio(zones[Zone::RU]);
+    const auto domestic = ratio(zones[Zone::DOMESTIC]);
     const auto fo = ratio(zones[Zone::FOREIGN]);
     const auto bl = ratio(zones[Zone::BLOCKED]);
-    if (!ru || !fo || !bl) {
+    if (!domestic || !fo || !bl) {
         return std::nullopt;   // no data yet
     }
     constexpr double HALF = 0.5;
     if (!vpnActive) {
         if (*bl < HALF) {
             return Verdict {
-                .value = "VPN выключен (заблокированные недоступны — это ожидаемо)", .severity = Severity::NEUTRAL
+                .value = "VPN off (the blocked sites are unreachable, as expected)"_i18n, .severity = Severity::NEUTRAL
             };
         }
         return std::nullopt;
     }
-    if (*ru < HALF && *fo < HALF) {
+    if (*domestic < HALF && *fo < HALF) {
         return Verdict {
-            .value =
-                "VPN откис: туннель поднят, но ни RU, ни обычные зарубежные не открываются — меняй "
-                "локацию/провайдера",
+            .value = i18n::text("The VPN is dead: the tunnel is up, but neither {} nor the foreign sites open. "
+                                "Change the location or the provider")
+                        .format(zoneShortName(Zone::DOMESTIC)),
             .severity = Severity::BAD
         };
     }
-    if (*ru < HALF) {
+    if (*domestic < HALF) {
         return Verdict {
-            .value = "Проблема split-tunneling: зарубежные и заблокированные работают, а RU не идёт напрямую",
+            .value = i18n::text("Split tunneling problem: the foreign and the blocked sites work, but {} does not "
+                                "go direct")
+                        .format(zoneShortName(Zone::DOMESTIC)),
             .severity = Severity::BAD
         };
     }
     if (*fo < HALF) {
         return Verdict {
-            .value = "VPN не пропускает обычные зарубежные — меняй локацию/провайдера", .severity = Severity::BAD
+            .value = "The VPN does not pass the foreign sites. Change the location or the provider"_i18n,
+            .severity = Severity::BAD
         };
     }
     if (*bl < HALF) {
         return Verdict {
-            .value = "VPN не обходит блокировки: RU и зарубежные в норме, а заблокированные не открываются",
+            .value = i18n::text("The VPN does not get around the blocks: {} and the foreign sites are fine, the "
+                                "blocked ones do not open")
+                        .format(zoneShortName(Zone::DOMESTIC)),
             .severity = Severity::BAD
         };
     }

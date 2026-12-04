@@ -6,6 +6,7 @@
 
 #include <AUI/Common/AMap.h>
 
+#include "I18n.h"
 #include "System.h"
 
 namespace net {
@@ -89,8 +90,9 @@ void runOnline(const SiteLists& sites, const std::function<void(OnlineEvent)>& o
         post(online::SiteChecked { runSiteTest(t.zone, t.site, timeout) });
     });
 
-    parallelFor<NamedServer>(DNS_SERVERS, 3, stop, [&](const NamedServer& s) {
-        post(online::DnsServerChecked { .label = AString(s.name),
+    const auto servers = dnsServers();
+    parallelFor<NamedServer>(servers, 3, stop, [&](const NamedServer& s) {
+        post(online::DnsServerChecked { .label = i18n::text(s.name),
                                         .server = AString(s.address),
                                         .result = dnsUdpQuery(s.address, "example.com") });
     });
@@ -121,15 +123,29 @@ void runOnline(const SiteLists& sites, const std::function<void(OnlineEvent)>& o
     post(online::Done {});
 }
 
+AString monitorStateText(MonitorState state) {
+    switch (state) {
+        case MonitorState::OFF:
+            return "VPN off"_i18n;
+        case MonitorState::OK:
+            return "Tunnel fine"_i18n;
+        case MonitorState::SUSPECT:
+            return "Doubts"_i18n;
+        case MonitorState::BAD:
+            return "Unstable"_i18n;
+    }
+    return {};
+}
+
 MonitorResult monitorProbe() {
     const auto network = readNetworkState();
     const auto capture = tunnelTrafficFraction(network.routes, tunnelInterfaceIps(network.adapters));
     if (capture.fraction < 0.5) {
-        return { .state = MonitorState::OFF, .detail = "VPN выключен" };
+        return { .state = MonitorState::OFF, .detail = "VPN off"_i18n };
     }
     MonitorResult result {
         .state = MonitorState::OK,
-        .checks = { { .label = "VPN", .value = "активен", .severity = Severity::OK } },
+        .checks = { { .label = "VPN", .value = "active"_i18n, .severity = Severity::OK } },
     };
 
     // end-to-end HTTPS through the current path (TUN/proxy), without the system proxy
@@ -144,20 +160,21 @@ MonitorResult monitorProbe() {
         }
     }
     if (!ok) {
-        result.checks << MonitorCheck { .label = "Трафик", .value = "нет ответа", .severity = Severity::BAD };
+        result.checks << MonitorCheck { .label = "Traffic"_i18n, .value = "no reply"_i18n, .severity = Severity::BAD };
         result.state = MonitorState::SUSPECT;
-        result.detail = "трафик через туннель не проходит";
+        result.detail = "traffic does not pass through the tunnel"_i18n;
         return result;
     }
     const auto severity = ms < 4000 ? Severity::OK : ms < 8000 ? Severity::WARN : Severity::BAD;
     const auto rounded = int(std::lround(ms));
-    result.checks << MonitorCheck { .label = "Трафик", .value = "{} мс"_format(rounded), .severity = severity };
+    result.checks << MonitorCheck { .label = "Traffic"_i18n, .value = i18n::text("{} ms").format(rounded),
+                                    .severity = severity };
     if (severity == Severity::BAD) {
         result.state = MonitorState::SUSPECT;
-        result.detail = "трафик очень медленный ({} мс)"_format(rounded);
+        result.detail = i18n::text("traffic is very slow ({} ms)").format(rounded);
         return result;
     }
-    result.detail = "трафик {} мс"_format(rounded);
+    result.detail = i18n::text("traffic {} ms").format(rounded);
     return result;
 }
 

@@ -74,6 +74,9 @@ struct MonitorResult {
 /// Light tunnel check without a speed test: real end-to-end HTTPS through the current path.
 MonitorResult monitorProbe();
 
+/// The state for people: "VPN off" / "Tunnel fine" / "Doubts" / "Unstable".
+AString monitorStateText(MonitorState state);
+
 constexpr AStringView monitorStateName(MonitorState state) {
     switch (state) {
         case MonitorState::OFF:

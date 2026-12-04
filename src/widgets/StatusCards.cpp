@@ -5,6 +5,7 @@
 #include <AUI/View/ADrawableView.h>
 
 #include "Match.h"
+#include "I18n.h"
 #include "Report.h"
 #include "Theme.h"
 #include "widgets/Basics.h"
@@ -30,15 +31,15 @@ struct SummaryHead {
 SummaryHead summaryHead(SummaryState state) {
     switch (state) {
         case SummaryState::OK:
-            return { .icon = "check", .title = "ВСЁ ОК", .color = OK_GREEN };
+            return { .icon = "check", .title = "ALL OK"_i18n, .color = OK_GREEN };
         case SummaryState::BAD:
-            return { .icon = "cross", .title = "НЕ ОК", .color = BAD_RED };
+            return { .icon = "cross", .title = "NOT OK"_i18n, .color = BAD_RED };
         case SummaryState::PENDING:
-            return { .icon = "hourglass", .title = "ИДЁТ ПРОВЕРКА", .color = NEUTRAL_GREY };
+            return { .icon = "hourglass", .title = "CHECKING"_i18n, .color = NEUTRAL_GREY };
         case SummaryState::WARN:
             break;
     }
-    return { .icon = "warning", .title = "ЕСТЬ ЗАМЕЧАНИЯ", .color = WARN_ORANGE };
+    return { .icon = "warning", .title = "THERE ARE REMARKS"_i18n, .color = WARN_ORANGE };
 }
 
 struct Look {
@@ -50,7 +51,7 @@ Look checkLine(const CheckProgress& progress) {
     return match(
         progress, [](check::Idle) { return Look { .text = "", .color = theme::MUTED_GREY }; },
         [](const check::Running& r) {
-            return Look { .text = "Сайты: {} / {}"_format(r.done, r.total), .color = WARN_ORANGE };
+            return Look { .text = net::i18n::text("Sites: {} / {}").format(r.done, r.total), .color = WARN_ORANGE };
         },
         [](const check::Finished& f) { return Look { .text = f.text, .color = OK_GREEN }; });
 }
@@ -122,19 +123,19 @@ namespace {
 
 Look monitorLook(const AOptional<net::MonitorResult>& result) {
     if (!result) {
-        return { .text = "выключен", .color = theme::MUTED_GREY };
+        return { .text = "off"_i18n, .color = theme::MUTED_GREY };
     }
     switch (result->state) {
         case net::MonitorState::OK:
-            return { .text = "туннель в норме", .color = OK_GREEN };
+            return { .text = "the tunnel is fine"_i18n, .color = OK_GREEN };
         case net::MonitorState::SUSPECT:
-            return { .text = "есть сомнения", .color = WARN_ORANGE };
+            return { .text = "there are doubts"_i18n, .color = WARN_ORANGE };
         case net::MonitorState::BAD:
-            return { .text = "туннель нестабилен", .color = BAD_RED };
+            return { .text = "the tunnel is unstable"_i18n, .color = BAD_RED };
         case net::MonitorState::OFF:
             break;
     }
-    return { .text = "VPN выключен", .color = theme::MONITOR_OFF };
+    return { .text = "VPN off"_i18n, .color = theme::MONITOR_OFF };
 }
 
 AVector<SummaryItem> monitorItems(const AOptional<net::MonitorResult>& result) {
@@ -157,7 +158,7 @@ _<AView> MonitorCard::operator()() {
     auto last = share(std::move(lastCheck), c);
     auto on = share(std::move(enabled), c);
     c->addViews({
-      cardTitle("antenna", "Мониторинг туннеля"),
+      cardTitle("antenna", "Tunnel monitoring"_i18n),
       Horizontal {
         Dot { .color = AUI_REACT(AColor(monitorLook(*monitor).color)), .size = 9_dp },
         Caption {
@@ -170,14 +171,17 @@ _<AView> MonitorCard::operator()() {
         .value = AUI_REACT(monitorItems(*monitor)),
         .view = [](const AVector<SummaryItem>& list) { return dotList(list, 7_dp); },
       },
-      Caption { .text = AUI_REACT("последняя: " + **last), .size = 11_dp, .classes = { ".muted" } },
+      Caption { .text = AUI_REACT(net::i18n::text("last: {}").format(**last)), .size = 11_dp, .classes = { ".muted" } },
       Progress { .value = AUI_REACT(AOptional<float>(float(60 - left().valueOr(60)) / 60.f)), .height = 4_dp },
       Caption {
-        .text = AUI_REACT(left() ? "следующая через {} с"_format(*left()) : AString("следующая: —")),
+        .text = AUI_REACT(left() ? net::i18n::text("next in {} s").format(*left()) : AString("next: —"_i18n)),
         .size = 11_dp,
         .classes = { ".muted" },
       },
-      Button { .content = Label { AUI_REACT(AString(**on ? "Пауза" : "Включить")) }, .onClick = std::move(onToggle) },
+      Button {
+          .content = Label { AUI_REACT(AString(**on ? "Pause"_i18n : "Enable"_i18n)) },
+          .onClick = std::move(onToggle),
+      },
     });
     return c;
 }

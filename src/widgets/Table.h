@@ -18,5 +18,5 @@ struct StretchTable {
     _<AView> operator()();
 };
 
-/// Table whose columns fit their contents (a section of "Система").
+/// Table whose columns fit their contents (a section of the System tab).
 _<AView> fitTable(const AVector<AString>& columns, const AVector<AVector<AString>>& rows);

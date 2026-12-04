@@ -198,7 +198,7 @@ void apply(AColor accent, bool dark) {
         { t<AScrollbarHandle>::hover(), BackgroundSolid { p.scroll } },
         { t<AScrollbarButton>(), Visibility::GONE },
 
-        // left navigation list on "Система"
+        // left navigation list of the System tab
         { c(".navlist"), BackgroundSolid { p.listBg }, BorderRadius { 10_dp }, Padding { 4_dp } },
         { c(".navitem"), Padding { 8_dp, 12_dp }, BorderRadius { 7_dp }, TextColor { p.muted } },
         { c::hover(".navitem"), BackgroundSolid { p.itemHover } },
@@ -223,7 +223,7 @@ void apply(AColor accent, bool dark) {
         { c(".elide"), ATextOverflow::ELLIPSIS },
         { c(".td_alt"), BackgroundSolid { p.tableAlt } },
 
-        // rows on "Сводка"
+        // rows of the Summary tab
         { c(".finding"), BackgroundSolid { p.card }, BorderRadius { 8_dp }, Padding { 8_dp, 12_dp, 8_dp, 10_dp } },
     };
     AStylesheet::global().setRules(std::move(rules));

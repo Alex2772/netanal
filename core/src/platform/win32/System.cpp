@@ -10,6 +10,7 @@
 #include <AUI/Common/AByteBuffer.h>
 #include <AUI/IO/AFileInputStream.h>
 
+#include "I18n.h"
 #include "Shell.h"
 #include "System.h"
 #include "Wide.h"
@@ -20,24 +21,30 @@ namespace {
 
 constexpr AStringView HOSTS_PATH = R"(C:\Windows\System32\drivers\etc\hosts)";
 
-const AMap<AString, AString> SERVICE_STATUS_NAMES = {
-    { "1", "Остановлена" }, { "2", "Запускается" },        { "3", "Останавливается" }, { "4", "Работает" },
-    { "5", "Продолжается" }, { "6", "Приостанавливается" }, { "7", "Приостановлена" },
+/// A value of the PowerShell properties with the English word the interface shows it as. Windows PowerShell 5.1
+/// prints enumerations as numbers, PowerShell 7 as names: both are listed.
+const AMap<AString, AStringView> SERVICE_STATUS = {
+    { "1", "Stopped" },    { "Stopped", "Stopped" },      { "2", "Starting" }, { "StartPending", "Starting" },
+    { "3", "Stopping" },   { "StopPending", "Stopping" }, { "4", "Running" },  { "Running", "Running" },
+    { "5", "Continuing" }, { "ContinuePending", "Continuing" },
+    { "6", "Pausing" },    { "PausePending", "Pausing" }, { "7", "Paused" },   { "Paused", "Paused" },
 };
-const AMap<AString, AString> SERVICE_START_NAMES = {
-    { "0", "Загрузка" }, { "1", "Система" }, { "2", "Авто" }, { "3", "Вручную" }, { "4", "Отключена" },
+const AMap<AString, AStringView> SERVICE_START = {
+    { "0", "Boot" },     { "Boot", "Boot" },      { "1", "System" }, { "System", "System" },
+    { "2", "Auto" },     { "Automatic", "Auto" }, { "3", "Manual" }, { "Manual", "Manual" },
+    { "4", "Disabled" }, { "Disabled", "Disabled" },
 };
-const AMap<AString, AString> FIREWALL_PROFILE = {
-    { "Domain", "Домен" }, { "Private", "Частная" }, { "Public", "Общедоступная" }, { "Any", "Любой" },
+const AMap<AString, AStringView> FIREWALL_PROFILE = {
+    { "Domain", "Domain" }, { "Private", "Private" }, { "Public", "Public" }, { "Any", "Any" },
 };
-const AMap<AString, AString> FIREWALL_ACTION = {
-    { "Allow", "Разрешить" }, { "Block", "Блокировать" }, { "NotConfigured", "Не настроено" },
+const AMap<AString, AStringView> FIREWALL_ACTION = {
+    { "Allow", "Allow" }, { "Block", "Block" }, { "NotConfigured", "Not configured" },
 };
-const AMap<AString, AString> FIREWALL_DIRECTION = { { "Inbound", "Входящее" }, { "Outbound", "Исходящее" } };
-const AMap<AString, AString> FIREWALL_ENABLED = { { "True", "Да" }, { "False", "Нет" } };
+const AMap<AString, AStringView> FIREWALL_DIRECTION = { { "Inbound", "Inbound" }, { "Outbound", "Outbound" } };
+const AMap<AString, AStringView> FIREWALL_ENABLED = { { "True", "Yes" }, { "False", "No" } };
 
-/// Value or comma-separated list translated by the dictionary.
-AString translate(const AString& value, const AMap<AString, AString>& mapping) {
+/// Value or comma-separated list translated by the dictionary, in the current language.
+AString translate(const AString& value, const AMap<AString, AStringView>& mapping) {
     AString result;
     for (const auto& part : value.split(',')) {
         auto key = AString(part.trim());
@@ -48,7 +55,7 @@ AString translate(const AString& value, const AMap<AString, AString>& mapping) {
             result += ", ";
         }
         auto it = mapping.find(key);
-        result += it != mapping.end() ? it->second : key;
+        result += it != mapping.end() ? i18n::text(it->second) : key;
     }
     return result;
 }
@@ -115,26 +122,26 @@ AOptional<AString> registryValue(HKEY root, AStringView path, AStringView name) 
 }
 
 Section collectAdapters(const NetworkState& network) {
-    Table table { .name = "Сетевые адаптеры (ipconfig /all)",
-                  .columns = { "Имя", "Описание", "IPv4", "Шлюз", "DNS", "Состояние", "DHCP" } };
+    Table table { .name = "Network adapters (ipconfig /all)"_i18n,
+                  .columns = { "Name"_i18n, "Description"_i18n, "IPv4", "Gateway"_i18n, "DNS", "State"_i18n, "DHCP" } };
     for (const auto& a : network.adapters) {
         table.rows << AVector<AString> { a.name, a.desc, a.ipv4, a.gateway, join(a.dns, ", "), a.status,
                                          a.dhcp };
     }
-    return { .title = "Адаптеры",
+    return { .title = "Adapters"_i18n,
              .tables = { std::move(table) },
-             .text = network.adaptersText.empty() ? "[ipconfig /all: пусто]" : network.adaptersText };
+             .text = network.adaptersText.empty() ? "[ipconfig /all: empty]"_i18n : network.adaptersText };
 }
 
 Section collectDns(SystemSnapshot& snapshot) {
     Section section { .title = "DNS" };
     if (auto g = psJson("Get-DnsClientGlobalSetting | ConvertTo-Json -Compress")) {
-        Table global { .name = "Глобальные настройки DNS-клиента", .columns = { "Параметр", "Значение" } };
+        Table global { .name = "DNS client global settings"_i18n, .columns = { "Parameter"_i18n, "Value"_i18n } };
         for (AString key : { "UseSuffixSearchList", "SuffixSearchList", "DevolutionLevel", "UseDevolution" }) {
             global.rows << AVector<AString> { key, field(*g, key) };
         }
         section.tables << std::move(global);
-        Table doh { .name = "DNS over HTTPS (DoH)", .columns = { "Параметр", "Значение" } };
+        Table doh { .name = "DNS over HTTPS (DoH)", .columns = { "Parameter"_i18n, "Value"_i18n } };
         if (g->isObject()) {
             if (auto d = g->asObject().contains("Doh"); d && d->second.isObject()) {
                 for (const auto& [k, v] : d->second.asObject()) {
@@ -143,13 +150,13 @@ Section collectDns(SystemSnapshot& snapshot) {
             }
         }
         if (doh.rows.empty()) {
-            doh.rows << AVector<AString> { "—", "не задан" };
+            doh.rows << AVector<AString> { "—", "not set"_i18n };
         }
         section.tables << std::move(doh);
     }
 
-    Table nrpt { .name = "Политики разрешения имён (NRPT — часто ломают обходчики)",
-                 .columns = { "Namespace", "NameServers", "Имя", "Secure" } };
+    Table nrpt { .name = "Name resolution policies (NRPT: VPN tools often break them)"_i18n,
+                 .columns = { "Namespace", "NameServers", "Name"_i18n, "Secure" } };
     for (const auto& n : items(psJson("Get-DnsClientNrptPolicy | ConvertTo-Json -Compress"))) {
         nrpt.rows << AVector<AString> { field(n, "Namespace"), field(n, "NameServers"), field(n, "DisplayName"),
                                         field(n, "Secure") };
@@ -162,27 +169,27 @@ Section collectDns(SystemSnapshot& snapshot) {
 
     // the resolver cache: exactly what 'ipconfig /flushdns' clears
     const auto raw = runRaw({ "ipconfig", "/displaydns" });
-    static const std::regex ELEVATION("elevation|повышени|администратор", std::regex::icase);
+    static const std::regex ELEVATION("elevation|повышени|администратор|提升|管理员", std::regex::icase);
     if (std::regex_search(raw.toStdString(), ELEVATION)) {
         snapshot.dnsCache = dns_cache::NeedsAdmin {};
-        section.tables << Table { .name = "DNS-кэш резолвера (нужны права администратора)",
-                                  .columns = { "Имя", "IP (из кэша)" },
-                                  .rows = { { "—", "перезапусти программу от администратора, чтобы увидеть кэш" } } };
+        section.tables << Table { .name = "Resolver DNS cache (administrator rights needed)"_i18n,
+                                  .columns = { "Name"_i18n, "IP (from cache)"_i18n },
+                                  .rows = { { "—", "restart the program as administrator to see the cache"_i18n } } };
     } else {
         auto records = parseDisplayDns(raw);
         const auto suspicious = std::ranges::count_if(records, [](const CacheRecord& r) {
             return std::ranges::any_of(r.ips, [](const AString& ip) { return isSuspiciousCacheIp(ip); });
         });
         Table cache {
-            .name = "DNS-кэш резолвера: {} записей (подозрительных: {}). Очищается: ipconfig /flushdns"_format(
-                records.size(), suspicious),
-            .columns = { "Имя", "IP (из кэша)" },
+            .name = i18n::text("Resolver DNS cache: {} entries (suspicious: {}). Cleared by: ipconfig /flushdns")
+                        .format(records.size(), suspicious),
+            .columns = { "Name"_i18n, "IP (from cache)"_i18n },
         };
         for (const auto& r : records | std::views::take(40)) {
             cache.rows << AVector<AString> { r.name, join(r.ips, ", ") };
         }
         if (cache.rows.empty()) {
-            cache.rows << AVector<AString> { "—", "кэш пуст" };
+            cache.rows << AVector<AString> { "—", "the cache is empty"_i18n };
         }
         section.tables << std::move(cache);
         snapshot.dnsCache = std::move(records);
@@ -192,13 +199,13 @@ Section collectDns(SystemSnapshot& snapshot) {
 }
 
 Section collectRoutes(const NetworkState& network) {
-    Section section { .title = "Маршруты / MTU", .text = network.routesText };
+    Section section { .title = "Routes / MTU"_i18n, .text = network.routesText };
     const auto tunnelIps = tunnelInterfaceIps(network.adapters);
-    Table defaults { .name = "Маршруты по умолчанию (IPv4, отсортированы по метрике)",
-                     .columns = { "Шлюз", "Интерфейс", "Метрика", "Тип" } };
+    Table defaults { .name = "Default routes (IPv4, sorted by metric)"_i18n,
+                     .columns = { "Gateway"_i18n, "Interface"_i18n, "Metric"_i18n, "Type"_i18n } };
     for (const auto& r : defaultRoutes(network.routes)) {
         defaults.rows << AVector<AString> { r.gateway, r.iface, AString::number(r.metric),
-                                            routeThroughTunnel(r, tunnelIps) ? "туннель" : "физический" };
+                                            routeThroughTunnel(r, tunnelIps) ? "tunnel"_i18n : "physical"_i18n };
     }
     if (defaults.rows.empty()) {
         defaults.rows << AVector<AString> { "—", "—", "—", "—" };
@@ -209,9 +216,10 @@ Section collectRoutes(const NetworkState& network) {
     auto capture = tunnelTrafficFraction(network.routes, tunnelIps);
     if (!capture.routes.empty()) {
         std::ranges::sort(capture.routes, {}, [](const Route& r) { return maskToPrefix(r.mask).valueOr(99); });
-        Table captured { .name = "Маршруты-захваты через туннель (полный туннель, ~{:.0f}% адресов)"_format(
-                             capture.fraction * 100),
-                         .columns = { "Сеть", "Интерфейс", "Метрика" } };
+        Table captured { .name = i18n::text("Capture routes through the tunnel (full tunnel, ~{:.0f}% of the "
+                                          "addresses)")
+                              .format(capture.fraction * 100),
+                         .columns = { "Network"_i18n, "Interface"_i18n, "Metric"_i18n } };
         for (const auto& r : capture.routes) {
             captured.rows << AVector<AString> { "{}/{}"_format(r.network, maskToPrefix(r.mask).valueOr(0)),
                                                 r.iface, AString::number(r.metric) };
@@ -219,8 +227,8 @@ Section collectRoutes(const NetworkState& network) {
         section.tables << std::move(captured);
     }
 
-    Table interfaces { .name = "Интерфейсы IPv4 (метрика / MTU, через Get-NetIPInterface)",
-                       .columns = { "Адаптер", "Метрика", "DHCP", "MTU" } };
+    Table interfaces { .name = "IPv4 interfaces (metric / MTU, by Get-NetIPInterface)"_i18n,
+                       .columns = { "Adapter"_i18n, "Metric"_i18n, "DHCP", "MTU" } };
     for (const auto& i : items(psJson("Get-NetIPInterface -AddressFamily IPv4 | Select-Object InterfaceAlias,"
                                       "InterfaceMetric,Dhcp,NlMtu | ConvertTo-Json -Compress"))) {
         interfaces.rows << AVector<AString> { field(i, "InterfaceAlias"), field(i, "InterfaceMetric"),
@@ -232,8 +240,9 @@ Section collectRoutes(const NetworkState& network) {
 
 Section collectProxy(SystemSnapshot& snapshot) {
     constexpr AStringView KEY = R"(Software\Microsoft\Windows\CurrentVersion\Internet Settings)";
-    Section section { .title = "Прокси" };
-    Table wininet { .name = "Системный прокси (WinINET, реестр HKCU)", .columns = { "Параметр", "Значение" } };
+    Section section { .title = "Proxy"_i18n };
+    Table wininet { .name = "System proxy (WinINET, registry HKCU)"_i18n,
+                    .columns = { "Parameter"_i18n, "Value"_i18n } };
     for (AString name : { "ProxyEnable", "ProxyServer", "ProxyOverride", "AutoConfigURL", "AutoDetect",
                           "MigrateProxy" }) {
         wininet.rows << AVector<AString> { name, registryValue(HKEY_CURRENT_USER, KEY, name).valueOr("") };
@@ -246,7 +255,7 @@ Section collectProxy(SystemSnapshot& snapshot) {
     section.tables << std::move(wininet);
     section.text = runRaw({ "netsh", "winhttp", "show", "proxy" });
 
-    Table env { .name = "Прокси из переменных окружения", .columns = { "Переменная", "Значение" } };
+    Table env { .name = "Proxy from the environment variables"_i18n, .columns = { "Variable"_i18n, "Value"_i18n } };
     for (AString name : { "http_proxy", "https_proxy", "all_proxy", "no_proxy", "ftp_proxy", "HTTP_PROXY",
                           "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "FTP_PROXY" }) {
         if (auto value = std::getenv(name.toStdString().c_str())) {
@@ -254,14 +263,14 @@ Section collectProxy(SystemSnapshot& snapshot) {
         }
     }
     if (env.rows.empty()) {
-        env.rows << AVector<AString> { "—", "не заданы" };
+        env.rows << AVector<AString> { "—", "not set"_i18n };
     }
     section.tables << std::move(env);
     return section;
 }
 
 Section collectHosts(SystemSnapshot& snapshot) {
-    Table table { .name = "Активные записи в hosts", .columns = { "Строка" } };
+    Table table { .name = "Active entries in hosts"_i18n, .columns = { "Row"_i18n } };
     try {
         const auto text = AString::fromUtf8(AByteBuffer::fromStream(AFileInputStream(APath(HOSTS_PATH))));
         for (const auto& line : lines(text)) {
@@ -275,13 +284,13 @@ Section collectHosts(SystemSnapshot& snapshot) {
         return {
             .title = "hosts",
             .tables = { table },
-            .text = "[не удалось прочитать hosts: {}]"_format(e.getMessage()),
+            .text = i18n::text("[could not read hosts: {}]").format(e.getMessage()),
         };
     }
     if (table.rows.empty()) {
         table.rows << AVector<AString> { "—" };
     }
-    return { .title = "hosts", .tables = { std::move(table) }, .text = "Файл: {}"_format(HOSTS_PATH) };
+    return { .title = "hosts", .tables = { std::move(table) }, .text = i18n::text("File: {}")_format(HOSTS_PATH) };
 }
 
 /// PID -> process name from `tasklist /fo csv /nh`.
@@ -298,7 +307,7 @@ AVector<std::pair<AString, AString>> tasklist() {
 }
 
 Section collectProcesses() {
-    Section section { .title = "Процессы / Службы" };
+    Section section { .title = "Processes / Services"_i18n };
     AMap<AString, AVector<AString>> seen;   // pid -> row
     for (const auto& [pid, name] : tasklist()) {
         if (containsAny(name, VPN_PROCESS_PATTERNS)) {
@@ -318,7 +327,8 @@ Section collectProcesses() {
             seen[pid] = { pid, name, path };
         }
     }
-    Table processes { .name = "Запущенные VPN/прокси-процессы", .columns = { "PID", "Процесс", "Путь" } };
+    Table processes { .name = "Running VPN and proxy processes"_i18n,
+                      .columns = { "PID", "Process"_i18n, "Path"_i18n } };
     for (auto& [_, row] : seen) {
         processes.rows << row;
     }
@@ -329,8 +339,8 @@ Section collectProcesses() {
 
     AVector<AStringView> servicePatterns(VPN_PROCESS_PATTERNS.begin(), VPN_PROCESS_PATTERNS.end());
     servicePatterns.insert(servicePatterns.end(), VPN_SERVICE_EXTRA_PATTERNS.begin(), VPN_SERVICE_EXTRA_PATTERNS.end());
-    Table services { .name = "Службы VPN-инструментов",
-                     .columns = { "Имя", "Отображаемое имя", "Состояние", "Тип запуска" } };
+    Table services { .name = "VPN tool services"_i18n,
+                     .columns = { "Name"_i18n, "Display name"_i18n, "State"_i18n, "Start type"_i18n } };
     for (const auto& s : items(psJson("Get-Service | Select-Object Name,DisplayName,Status,StartType "
                                       "| ConvertTo-Json -Compress"))) {
         const auto name = field(s, "Name");
@@ -338,8 +348,8 @@ Section collectProcesses() {
         if (!containsAny(name, servicePatterns) && !containsAny(display, servicePatterns)) {
             continue;
         }
-        services.rows << AVector<AString> { name, display, translate(field(s, "Status"), SERVICE_STATUS_NAMES),
-                                            translate(field(s, "StartType"), SERVICE_START_NAMES) };
+        services.rows << AVector<AString> { name, display, translate(field(s, "Status"), SERVICE_STATUS),
+                                            translate(field(s, "StartType"), SERVICE_START) };
     }
     if (services.rows.empty()) {
         services.rows << AVector<AString> { "—", "—", "—", "—" };
@@ -349,9 +359,9 @@ Section collectProcesses() {
 }
 
 Section collectFirewall() {
-    Section section { .title = "Брандмауэр" };
-    Table profiles { .name = "Профили брандмауэра",
-                     .columns = { "Профиль", "Включён", "Входящие по умолч.", "Исходящие по умолч." } };
+    Section section { .title = "Firewall"_i18n };
+    Table profiles { .name = "Firewall profiles"_i18n,
+                     .columns = { "Profile"_i18n, "Enabled"_i18n, "Inbound default"_i18n, "Outbound default"_i18n } };
     for (const auto& p : items(psJson("Get-NetFirewallProfile | Select-Object Name,Enabled,DefaultInboundAction,"
                                       "DefaultOutboundAction | ConvertTo-Json -Compress"))) {
         profiles.rows << AVector<AString> {
@@ -363,8 +373,8 @@ Section collectFirewall() {
     }
     section.tables << std::move(profiles);
 
-    Table rules { .name = "Включённые правила брандмауэра, связанные с VPN",
-                  .columns = { "Имя правила", "Направление", "Действие", "Профиль" } };
+    Table rules { .name = "Firewall rules enabled, related to VPN"_i18n,
+                  .columns = { "Rule name"_i18n, "Direction"_i18n, "Action"_i18n, "Profile"_i18n } };
     const auto enabledRules = psJson("Get-NetFirewallRule | Where-Object {$_.Enabled -eq 'True'} | "
                                      "Select-Object DisplayName,Direction,Action,Profile | ConvertTo-Json -Compress");
     for (const auto& r : items(enabledRules)) {
@@ -391,8 +401,8 @@ Section collectListeners() {
     for (const auto& p : items(psJson("Get-Process | Select-Object Id,ProcessName | ConvertTo-Json -Compress"))) {
         pidName.try_emplace(field(p, "Id"), field(p, "ProcessName"));
     }
-    Table table { .name = "Слушающие TCP-порты (локальные прокси/сервисы)",
-                  .columns = { "Локальный адрес:порт", "PID", "Процесс" } };
+    Table table { .name = "Listening TCP ports (local proxies and services)"_i18n,
+                  .columns = { "Local address:port"_i18n, "PID", "Process"_i18n } };
     for (const auto& line : lines(runRaw({ "netstat", "-ano", "-p", "tcp" }))) {
         if (!line.contains("LISTENING")) {
             continue;
@@ -409,7 +419,7 @@ Section collectListeners() {
         auto it = pidName.find(pid);
         table.rows << AVector<AString> { local, pid, it != pidName.end() ? it->second : "?" };
     }
-    return { .title = "Порты (netstat)", .tables = { std::move(table) } };
+    return { .title = "Ports (netstat)"_i18n, .tables = { std::move(table) } };
 }
 
 Section collectWinsock(SystemSnapshot& snapshot) {
@@ -419,21 +429,22 @@ Section collectWinsock(SystemSnapshot& snapshot) {
     const auto third = thirdPartyLsp(snapshot.winsock);
     const auto ns = std::ranges::count_if(snapshot.winsock, [](const WinsockProvider& p) {
         const auto type = p.type.lowercase();
-        return type.contains("пространств") || type.contains("namespace");
+        return containsAny(type, { "пространств", "namespace", "命名空间" });
     });
     Section section { .title = "Winsock / TCP" };
     section.tables << Table {
-        .name = "Каталог Winsock — сводка (netsh winsock reset возвращает к стандартному)",
-        .columns = { "Метрика", "Значение" },
+        .name = "Winsock catalog: summary (netsh winsock reset restores the standard one)"_i18n,
+        .columns = { "Metric"_i18n, "Value"_i18n },
         .rows = {
-            { "Базовых провайдеров (LSP)", AString::number(base.size()) },
-            { "Провайдеров пространств имён", AString::number(ns) },
-            { "Сторонних (не Microsoft)", AString::number(third.size()) },
+            { "Base providers (LSP)"_i18n, AString::number(base.size()) },
+            { "Namespace providers"_i18n, AString::number(ns) },
+            { "Third-party (not Microsoft)"_i18n, AString::number(third.size()) },
+        },
         },
     };
     if (!third.empty()) {
-        Table t { .name = "Сторонние LSP-провайдеры (сбрасываются командой netsh winsock reset)",
-                  .columns = { "Тип", "Описание", "Путь" } };
+        Table t { .name = "Third-party LSP providers (reset by netsh winsock reset)"_i18n,
+                  .columns = { "Type"_i18n, "Description"_i18n, "Path"_i18n } };
         for (const auto& p : third) {
             t.rows << AVector<AString> { p.type, p.desc, p.path };
         }

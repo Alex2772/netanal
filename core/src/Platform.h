@@ -20,4 +20,7 @@ std::tm localTime(std::time_t time);
 /// One ICMP echo with the given reply timeout.
 AVector<AString> pingCommand(AStringView host, std::chrono::milliseconds timeout);
 
+/// Locale of the user as "ru-RU" / "zh-CN"; "en-US" if there is none.
+AString userLanguage();
+
 }   // namespace net::platform

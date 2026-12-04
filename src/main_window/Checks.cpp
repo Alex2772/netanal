@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "Match.h"
+#include "I18n.h"
 #include "main_window/Common.h"
 #include "Report.h"
 #include "Shell.h"
@@ -22,7 +23,8 @@ constexpr bool isDnsItem(Sid id) {
            id == Sid::CACHE;
 }
 
-const Verdict CHECKING = { .value = "проверяется…" };
+/// "checking…": a function, as the language is chosen after the static initialization.
+Verdict checking() { return { .value = "checking…"_i18n }; }
 
 AString cut(const AString& s, size_t n) { return s.length() <= n ? s : AString(s.substr(0, n)); }
 
@@ -34,11 +36,12 @@ Cell httpCell(const HttpResult& r) {
     return match(
         r,
         [](const HttpAnswered& a) {
-            return Cell { .value = "{} · {}мс"_format(a.status, ms1(a.rtt)), .color = theme::textColor(Severity::OK) };
+            return Cell { .value = i18n::text("{} · {} ms").format(a.status, ms1(a.rtt)),
+                          .color = theme::textColor(Severity::OK) };
         },
         [](const HttpFailed& f) {
             if (f.sslError) {
-                return Cell { .value = "SSL серт (Минцифры?)", .color = theme::textColor(Severity::WARN) };
+                return Cell { .value = "SSL cert (missing CA?)"_i18n, .color = theme::textColor(Severity::WARN) };
             }
             return Cell { .value = failCell(f.error, 22), .color = theme::textColor(Severity::BAD) };
         });
@@ -64,7 +67,7 @@ AVector<SummaryItem> MainWindow::summaryItems() const {
         for (auto zone : ZONES) {
             const auto& z = *mZones[zone]->stats;
             items << SummaryItem {
-                .label = "Зона {}"_format(zoneName(zone)),
+                .label = i18n::text("Zone: {}").format(zoneName(zone)),
                 .value = "{}/{}"_format(z.ok, z.total),
                 .severity = zoneStatus(z.ok, z.total).severity
             };
@@ -75,13 +78,10 @@ AVector<SummaryItem> MainWindow::summaryItems() const {
         if (!item || item->severity == Severity::NEUTRAL) {
             continue;
         }
-        if (s.id == Sid::VPN_QUALITY && item->value == "VPN выключен") {
-            continue;   // not a problem, the VPN is just off
-        }
         if ((isDnsItem(s.id) || s.id == Sid::WINSOCK) && item->severity == Severity::OK) {
             continue;
         }
-        items << SummaryItem { .label = AString(s.label), .value = item->value, .severity = item->severity };
+        items << SummaryItem { .label = label(s.id), .value = item->value, .severity = item->severity };
     }
     // problems first, then warnings, then OK
     auto order = [](Severity s) { return s == Severity::BAD ? 0 : s == Severity::WARN ? 1 : 2; };
@@ -120,13 +120,13 @@ void MainWindow::populateStatus() {
     setStatus(Sid::ADAPTERS, s.adapters);
     for (auto id : { Sid::DNS_LIVE, Sid::RESOLVER, Sid::SPLIT_DNS, Sid::CENSORSHIP, Sid::VPN_QUALITY, Sid::SPLIT,
                      Sid::DIAGNOSIS }) {
-        setStatus(id, CHECKING);
+        setStatus(id, checking());
     }
 }
 
 void MainWindow::updateVpnQuality() {
     if (!mVpnActive) {
-        setStatus(Sid::VPN_QUALITY, { .value = "VPN выключен", .severity = Severity::NEUTRAL });
+        setStatus(Sid::VPN_QUALITY, { .value = "VPN off"_i18n, .severity = Severity::NEUTRAL });
         return;
     }
     setStatus(Sid::VPN_QUALITY, vpnQualityVerdict(*mZones[Zone::FOREIGN]->stats));
@@ -139,7 +139,7 @@ AFuture<> MainWindow::refreshAll() {
         co_return;
     }
     mCollecting = true;
-    mStatusText = "Проверка (конфигурация + онлайн)…";
+    mStatusText = "Checking (configuration + online)…"_i18n;
     auto collected = co_await (AUI_THREADPOOL {
         auto snapshot = collectSystem();
         auto findings = analyze(snapshot);
@@ -200,8 +200,8 @@ AFuture<> MainWindow::checkOnline() {
     mOnlineDone = false;
     mOnlineRows = {};
     resetZones();
-    setStatus(Sid::VPN_QUALITY, CHECKING);
-    setStatus(Sid::SPLIT, CHECKING);
+    setStatus(Sid::VPN_QUALITY, checking());
+    setStatus(Sid::SPLIT, checking());
     updateProgress();
 
     // events reach the UI thread before the coroutine resumes: both go through its queue in order
@@ -243,7 +243,9 @@ void MainWindow::handleSite(const online::SiteChecked& e) {
         });
     const auto tcp = match(
         r.tcp,
-        [](Ms ms) { return Cell { .value = "ok {}мс"_format(ms1(ms)), .color = theme::textColor(Severity::OK) }; },
+        [](Ms ms) {
+            return Cell { .value = i18n::text("ok {} ms").format(ms1(ms)), .color = theme::textColor(Severity::OK) };
+        },
         [](const Failure& f) {
             return Cell { .value = failCell(f.error, 22), .color = theme::textColor(Severity::BAD) };
         });
@@ -285,7 +287,8 @@ void MainWindow::handleSite(const online::SiteChecked& e) {
 
 void MainWindow::handleDns(const online::DnsServerChecked& e) {
     const auto cell = match(
-        e.result, [](const DnsAnswer& a) { return "ok {}мс {}"_format(ms1(a.rtt), cut(join(a.ips, ", "), 20)); },
+        e.result,
+        [](const DnsAnswer& a) { return i18n::text("ok {} ms {}").format(ms1(a.rtt), cut(join(a.ips, ", "), 20)); },
         [](const Failure& f) { return failCell(f.error, 26); });
     mOnlineRows.writeScope()->push_back({
       Cell { .value = "DNS" },
@@ -297,10 +300,10 @@ void MainWindow::handleDns(const online::DnsServerChecked& e) {
 
 void MainWindow::handleGateway(const online::GatewayChecked& e) {
     const auto cell = match(
-        e.result, [](const AOptional<int>& ms) { return ms ? "ok {}мс"_format(*ms) : AString("ok"); },
+        e.result, [](const AOptional<int>& ms) { return ms ? i18n::text("ok {} ms").format(*ms) : AString("ok"); },
         [](const Failure& f) { return "× " + f.error; });
     mOnlineRows.writeScope()->push_back({
-      Cell { .value = "Шлюз" },
+      Cell { .value = "Gateway"_i18n },
       Cell {},
       Cell { .value = e.gateway },
       Cell { .value = cell },
@@ -329,7 +332,8 @@ void MainWindow::handleUdp(const online::UdpChecked& e) {
             }
             return Verdict {
                 .value =
-                    "{} мс · потери {}% · порты {}"_format(std::lround(u.rtt), std::lround(u.loss), join(ports, ", ")),
+                    i18n::text("{} ms · loss {}% · ports {}")
+                        .format(std::lround(u.rtt), std::lround(u.loss), join(ports, ", ")),
                 .severity = udpSeverity(u.rtt, u.loss),
             };
         },
@@ -351,14 +355,14 @@ void MainWindow::onlineDone() {
         done += mCells->at(size_t(zone)).size();
         total += mSites[zone].size();
     }
-    mCheck = check::Finished { "Проверка завершена в {} · {}/{} сайтов"_format(nowText("%H:%M:%S"), done, total) };
-    mStatusText = "Готово · " + nowText("%H:%M:%S");
+    mCheck = check::Finished { i18n::text("Finished at {} · {}/{} sites").format(nowText("%H:%M:%S"), done, total) };
+    mStatusText = i18n::text("Ready · {}") + nowText("%H:%M:%S");
     PerZone<ZoneStats> zones;
     for (auto zone : ZONES) {
         zones[zone] = *mZones[zone]->stats;
     }
     setStatus(
         Sid::DIAGNOSIS,
-        vpnDiagnosis(zones, mVpnActive).valueOr(Verdict { .value = "В норме", .severity = Severity::OK }));
+        vpnDiagnosis(zones, mVpnActive).valueOr(Verdict { .value = "OK"_i18n, .severity = Severity::OK }));
     mChecking = false;
 }

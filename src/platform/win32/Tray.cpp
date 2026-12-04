@@ -6,6 +6,7 @@
 #include <shellapi.h>
 
 #include "Theme.h"
+#include "I18n.h"
 #include "TrayIcon.h"
 
 namespace {
@@ -92,8 +93,8 @@ struct Tray::Impl {
 
     void menu() {
         const auto m = CreatePopupMenu();
-        AppendMenuW(m, MF_STRING, ID_OPEN, wide("Открыть NetAnal").c_str());
-        AppendMenuW(m, MF_STRING, ID_QUIT, wide("Выйти").c_str());
+        AppendMenuW(m, MF_STRING, ID_OPEN, wide("Open NetAnal"_i18n).c_str());
+        AppendMenuW(m, MF_STRING, ID_QUIT, wide("Quit"_i18n).c_str());
         POINT pt;
         GetCursorPos(&pt);
         SetForegroundWindow(window);

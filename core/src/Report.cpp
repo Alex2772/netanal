@@ -7,6 +7,7 @@
 #include <AUI/Json/AJson.h>
 
 #include "Platform.h"
+#include "I18n.h"
 #include "Shell.h"
 
 namespace net {
@@ -52,15 +53,15 @@ AString nowText(AStringView format) {
 AString renderText(const SystemSnapshot& snapshot, std::span<const Finding> findings) {
     AVector<AString> out;
     out << RULE;
-    out << "NetAnal — отчёт о сетевой конфигурации {}"_format(platform::osName());
-    out << "Сгенерировано: " + nowText();
-    out << "Запуск от администратора: " + AString(isAdmin() ? "да" : "нет");
+    out << i18n::text("NetAnal — network configuration report {}").format(platform::osName());
+    out << i18n::text("Generated: {}").format(nowText());
+    out << i18n::text("Run as administrator: {}").format(i18n::text(isAdmin() ? "yes" : "no"));
     out << RULE;
 
     if (findings.empty()) {
-        out << "\nНАХОДКИ: явных проблем не обнаружено";
+        out << "\nFINDINGS: no obvious problems found"_i18n;
     } else {
-        out << "\nНАХОДКИ:";
+        out << "\nFINDINGS:"_i18n;
         for (const auto& f : findings) {
             out << "  [{}] {}"_format(AString(levelName(f.level)).uppercase(), f.message);
         }

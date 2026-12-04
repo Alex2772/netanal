@@ -1,42 +1,33 @@
 #pragma once
 
 #include <array>
+#include <span>
 
+#include <AUI/Common/AOptional.h>
 #include <AUI/Common/AString.h>
 #include <AUI/Common/AVector.h>
 #include <AUI/IO/APath.h>
 
 namespace net {
 
-enum class Zone { RU, FOREIGN, BLOCKED };
+/// The three groups of sites the online check goes through. "Domestic" is the country of the region (see Region.h):
+/// with split tunneling it goes directly, the other two through the tunnel.
+enum class Zone { DOMESTIC, FOREIGN, BLOCKED };
 
-inline constexpr std::array ZONES = { Zone::RU, Zone::FOREIGN, Zone::BLOCKED };
+inline constexpr std::array ZONES = { Zone::DOMESTIC, Zone::FOREIGN, Zone::BLOCKED };
 
-/// Zone name as the original program spells it; also the key in sites.json.
-constexpr AStringView zoneName(Zone zone) {
-    switch (zone) {
-        case Zone::RU:
-            return "RU";
-        case Zone::FOREIGN:
-            return "Зарубежные";
-        case Zone::BLOCKED:
-            return "Заблокированные";
-    }
-    return {};
-}
+/// Zone name in the current language ("RU" / "Зарубежные" / "国内").
+AString zoneName(Zone zone);
 
 /// Zone name for narrow places (a table column).
-constexpr AStringView zoneShortName(Zone zone) {
-    switch (zone) {
-        case Zone::RU:
-            return "RU";
-        case Zone::FOREIGN:
-            return "Заруб.";
-        case Zone::BLOCKED:
-            return "Забл.";
-    }
-    return {};
-}
+AString zoneShortName(Zone zone);
+
+/// Key of the zone's list in sites.json: "domestic" / "foreign" / "blocked"; for Russia the original program's keys,
+/// so the file stays interchangeable with it.
+AString zoneKey(Zone zone);
+
+/// The zone of a key of sites.json, the original program's keys included; empty for an unknown one.
+AOptional<Zone> zoneFromKey(AStringView key);
 
 constexpr size_t zoneIndex(Zone zone) { return static_cast<size_t>(zone); }
 
@@ -56,13 +47,14 @@ struct Site {
 
 using SiteLists = PerZone<AVector<Site>>;
 
-const AVector<Site>& defaultSites(Zone zone);
+/// Built-in list of the current region; the names are in the current language.
+AVector<Site> defaultSites(Zone zone);
 SiteLists defaultSiteLists();
 
 /// "https://www.ozon.ru/x" -> "www.ozon.ru"; the url itself if it has no host.
 AString hostOf(AStringView url);
 
-/// sites.json next to the executable.
+/// sites.json of the current region, next to the executable.
 APath sitesFile();
 
 /// Lists from sites.json; a missing or empty zone falls back to the built-in list.
@@ -71,7 +63,7 @@ SiteLists loadSiteLists(const APath& file = sitesFile());
 /// Writes `{zone: [[name, url], ...]}`. Returns false if the file could not be written.
 bool saveSiteLists(const SiteLists& lists, const APath& file = sitesFile());
 
-/// Parses sites.json text. Items are either [name, url] pairs or bare url strings.
+/// Parses the sites.json text. Items are either [name, url] pairs or bare url strings.
 SiteLists parseSiteLists(AStringView json);
 
 }   // namespace net

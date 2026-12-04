@@ -1,6 +1,7 @@
 #include <AUI/Json/AJson.h>
 
 #include "Http.h"
+#include "I18n.h"
 #include "ProbeUtil.h"
 #include "Probes.h"
 #include "Socket.h"
@@ -61,7 +62,7 @@ std::variant<DnsAnswer, Failure> dnsUdpQuery(AStringView server, AStringView hos
     }
     const auto& [data, rtt] = std::get<UdpReply>(reply);
     if (data.size() < 12) {
-        return Failure { "короткий ответ" };
+        return Failure { "short reply"_i18n };
     }
     const auto flags = get16(data, 2);
     const int questions = get16(data, 4);

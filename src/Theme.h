@@ -10,17 +10,18 @@
 namespace theme {
 
 struct Accent {
+    /// English; shown in the current language.
     AStringView name;
     AColor color;
 };
 
 inline const auto ACCENTS = std::to_array<Accent>({
-  { .name = "Бирюзовый", .color = AColor(0x00bcd4ffu) },
-  { .name = "Синий", .color = AColor(0x42a5f5ffu) },
-  { .name = "Фиолетовый", .color = AColor(0xab47bcffu) },
-  { .name = "Зелёный", .color = AColor(0x66bb6affu) },
-  { .name = "Янтарный", .color = AColor(0xffb300ffu) },
-  { .name = "Розовый", .color = AColor(0xec407affu) },
+  { .name = "Teal", .color = AColor(0x00bcd4ffu) },
+  { .name = "Blue", .color = AColor(0x42a5f5ffu) },
+  { .name = "Purple", .color = AColor(0xab47bcffu) },
+  { .name = "Green", .color = AColor(0x66bb6affu) },
+  { .name = "Amber", .color = AColor(0xffb300ffu) },
+  { .name = "Pink", .color = AColor(0xec407affu) },
 });
 
 /// Chip background (zone status, finding stripe).

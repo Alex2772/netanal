@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "Shell.h"
+#include "I18n.h"
 #include "platform/Process.h"
 
 extern char** environ;
@@ -86,7 +87,7 @@ std::variant<Spawned, platform::ProcessFailure> spawn(const AVector<AString>& co
     const int rc = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), envp.data());
     posix_spawn_file_actions_destroy(&actions);
     if (rc != 0) {
-        return platform::ProcessFailure { "[ошибка: {}: {}]"_format(command.first(), strerror(rc)) };
+        return platform::ProcessFailure { i18n::text("[error: {}: {}]").format(command.first(), strerror(rc)) };
     }
     return Spawned { pid };
 }
@@ -138,7 +139,7 @@ std::variant<platform::ProcessOutput, platform::ProcessFailure> platform::execut
     auto out = makePipe();
     auto err = makePipe();
     if (!out || !err) {
-        return ProcessFailure { "[ошибка: pipe]" };
+        return ProcessFailure { "[error: pipe]"_i18n };
     }
     auto spawned = spawn(command, *out, *err);
     out->write.reset();
@@ -155,7 +156,7 @@ std::variant<platform::ProcessOutput, platform::ProcessFailure> platform::execut
     int status = 0;
     waitpid(pid, &status, 0);
     if (timedOut) {
-        return ProcessFailure { "[таймаут]" };
+        return ProcessFailure { "[timeout]"_i18n };
     }
     return std::move(output);
 }

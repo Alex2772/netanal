@@ -1,13 +1,15 @@
 #pragma once
 
+#include <span>
+
 #include "Probes.h"
 #include "Severity.h"
 #include "System.h"
 
 namespace net {
 
-/// Domains blocked in Russia at the DNS level: used to detect DNS censorship.
-inline constexpr auto DNS_CENSORED_DOMAINS = std::to_array<AStringView>({ "instagram.com", "facebook.com" });
+/// Domains blocked in the region at the DNS level: used to detect DNS censorship.
+std::span<const AStringView> censoredDomains();
 
 /// Resolution straight through 1.1.1.1 / 8.8.8.8, past the system cache.
 Verdict dnsResolutionCheck();
@@ -28,7 +30,7 @@ struct CensorshipCheck {
     AVector<AString> dohIps;
 };
 
-/// "Блокирует (dom)" / "Подмена (dom)" / "Не фильтруется".
+/// "Blocks (domain)" / "Spoofed (domain)" / "Not filtered".
 Verdict dnsCensorshipVerdict(std::span<const CensorshipCheck> checks);
 
 struct DnsReport {
@@ -42,7 +44,7 @@ struct DnsReport {
 /// Full DNS analysis: correctness, resolver and its country, censorship.
 DnsReport dnsAnalysis();
 
-/// "Резолвер" row: country and provider of the resolver.
+/// The "Resolver" row: country and provider of the resolver.
 Verdict resolverVerdict(const DnsReport& report);
 
 /// Whether the direct and the VPN path use different resolvers.

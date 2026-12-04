@@ -6,7 +6,7 @@
 #include <AUI/Common/AColor.h>
 #include <AUI/Common/AString.h>
 
-/// System tray icon: a coloured circle with "Открыть NetAnal" / "Выйти" and balloon messages.
+/// System tray icon: a coloured circle with "Open NetAnal" / "Quit" and balloon messages.
 /// Windows: Shell_NotifyIcon (platform/win32). Linux: StatusNotifierItem and desktop notifications over D-Bus
 /// (platform/linux).
 class Tray {

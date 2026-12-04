@@ -50,7 +50,7 @@ struct Finished {
 /// Progress line of the summary card.
 using CheckProgress = std::variant<check::Idle, check::Running, check::Finished>;
 
-/// The verdict "ВСЁ ОК / НЕ ОК" with the list of findings.
+/// The verdict "ALL OK / NOT OK" with the list of findings.
 struct SummaryCard {
     In<SummaryState> state;
     In<AVector<SummaryItem>> items;
