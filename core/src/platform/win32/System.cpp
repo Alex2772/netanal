@@ -29,7 +29,7 @@ const AMap<AString, AStringView> SERVICE_STATUS = {
     { "5", "Continuing" }, { "ContinuePending", "Continuing" },
     { "6", "Pausing" },    { "PausePending", "Pausing" }, { "7", "Paused" },   { "Paused", "Paused" },
 };
-const AMap<AString, AStringView> SERVICE_START = {
+const AMap<AString, AStringView> SERVICE_START_TYPES = {
     { "0", "Boot" },     { "Boot", "Boot" },      { "1", "System" }, { "System", "System" },
     { "2", "Auto" },     { "Automatic", "Auto" }, { "3", "Manual" }, { "Manual", "Manual" },
     { "4", "Disabled" }, { "Disabled", "Disabled" },
@@ -290,7 +290,7 @@ Section collectHosts(SystemSnapshot& snapshot) {
     if (table.rows.empty()) {
         table.rows << AVector<AString> { "—" };
     }
-    return { .title = "hosts", .tables = { std::move(table) }, .text = i18n::text("File: {}")_format(HOSTS_PATH) };
+    return { .title = "hosts", .tables = { std::move(table) }, .text = i18n::text("File: {}").format(HOSTS_PATH) };
 }
 
 /// PID -> process name from `tasklist /fo csv /nh`.
@@ -349,7 +349,7 @@ Section collectProcesses() {
             continue;
         }
         services.rows << AVector<AString> { name, display, translate(field(s, "Status"), SERVICE_STATUS),
-                                            translate(field(s, "StartType"), SERVICE_START) };
+                                            translate(field(s, "StartType"), SERVICE_START_TYPES) };
     }
     if (services.rows.empty()) {
         services.rows << AVector<AString> { "—", "—", "—", "—" };
@@ -439,7 +439,6 @@ Section collectWinsock(SystemSnapshot& snapshot) {
             { "Base providers (LSP)"_i18n, AString::number(base.size()) },
             { "Namespace providers"_i18n, AString::number(ns) },
             { "Third-party (not Microsoft)"_i18n, AString::number(third.size()) },
-        },
         },
     };
     if (!third.empty()) {
