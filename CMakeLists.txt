@@ -61,7 +61,8 @@ function(netanal_generate_en_us_lang)
             endif()
         endwhile()
     endforeach()
-    file(WRITE ${NETANAL_EN_US_LANG} "${_out}")
+    # AI18n reads up to LF and would keep the CR from a Windows text file in each value.
+    file(GENERATE OUTPUT "${NETANAL_EN_US_LANG}" CONTENT "${_out}" NEWLINE_STYLE LF)
 endfunction()
 netanal_generate_en_us_lang()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/ru-RU.lang
